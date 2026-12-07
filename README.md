@@ -59,6 +59,16 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 **Gespeichert** werden die Erfassungen nur in diesem Browser auf diesem Gerät. Kopier sie darum nach jeder Erfassung ins Sheet. Mit «Für Excel kopieren» bekommst du jederzeit alle hier erfassten Werte.
 
+## Version und «Was ist neu?»
+
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 25 vom 07.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+
+**Für jede neue Version:**
+1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
+2. In `sw.js` `VERSION` auf dieselbe Nummer setzen.
+
+Ein Test (`node --test`) prüft, dass beides zusammenpasst.
+
 ## Sichern & Wiederherstellen
 
 Deine Anpassungen sind nur im Browser des jeweiligen Geräts gespeichert. Safari löscht diese Daten, wenn du die Seite etwa 7 Tage nicht öffnest. Ausnahme: Du hast sie zum Home-Bildschirm hinzugefügt. Deshalb gibt es unter **«Einstellungen und Daten»** zwei Knöpfe:
@@ -215,6 +225,7 @@ So schaltest du die Seite ein:
 index.html                  Die Webseite (mit Netzwerk-Sperre)
 css/style.css               Aussehen (hell/dunkel, iPhone/iPad/PC)
 js/xlsx-reader.js           Liest Excel und CSV direkt im Browser
+js/version.js               Versionsnummer und Liste «Was ist neu?»
 js/sicherung.js             Sichern & Wiederherstellen der Anpassungen (Datei bleibt auf dem Gerät)
 js/rechnen.js               Erkennt Spalten/Bank-Formate, Kategorie-Regeln, rechnet Monate,
                             Sparquote, Kontostand und Warnungen aus
@@ -240,7 +251,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 32` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 35` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
@@ -249,6 +260,7 @@ Die Tests prüfen:
 - «nicht mitzählen», den ignorierten Planwert Pikett,
 - das Budget je Topf,
 - das Vermögen mit negativen Schulden,
-- Sichern & Wiederherstellen: fremde oder kaputte Dateien werden abgelehnt, Vermögensstände nie überschrieben.
+- Sichern & Wiederherstellen: fremde oder kaputte Dateien werden abgelehnt, Vermögensstände nie überschrieben,
+- dass Versionsnummer, «Was ist neu?» und `sw.js` zusammenpassen und alle Programmdateien offline verfügbar sind.
 
 Alle Testdaten sind **erfunden** und stehen direkt in `tests/rechnen.test.js`. Echte Daten gehören nie in die Tests.
