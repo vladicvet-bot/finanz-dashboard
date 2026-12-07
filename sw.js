@@ -7,7 +7,7 @@
  * Nach Änderungen am Code: VERSION erhöhen, damit Geräte die neue
  * Version laden – gleiche Nummer wie in js/version.js (ein Test prüft das).
  */
-const VERSION = "finanz-dashboard-v25";
+const VERSION = "finanz-dashboard-v26";
 const DATEIEN = [
   "./",
   "index.html",
@@ -27,7 +27,7 @@ const DATEIEN = [
 ];
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(VERSION).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
+  event.waitUntil(caches.open(VERSION).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", event => {
@@ -38,11 +38,13 @@ self.addEventListener("activate", event => {
   );
 });
 
-// Zuerst aus dem Netz (damit Updates ankommen), sonst aus dem Offline-Speicher
+// Zuerst aus dem Netz (damit Updates ankommen), sonst aus dem Offline-Speicher.
+// «no-cache»: beim Server nachfragen statt eine bis zu 10 Minuten alte Kopie
+// aus dem Browser-Zwischenspeicher zu nehmen – so kommen Updates sofort an.
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET" || new URL(event.request.url).origin !== location.origin) return;
   event.respondWith(
-    fetch(event.request)
+    fetch(new Request(event.request.url, { cache: "no-cache", credentials: "same-origin" }))
       .then(antwort => {
         const kopie = antwort.clone();
         if (antwort.ok) caches.open(VERSION).then(c => c.put(event.request, kopie));

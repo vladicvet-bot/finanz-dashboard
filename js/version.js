@@ -11,6 +11,11 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 26, datum: "2026-12-07", neu: [
+        "Updates kommen schneller an: Die App holt neue Versionen sofort statt erst nach einigen Minuten.",
+      ],
+    },
+    {
       nummer: 25, datum: "2026-12-07", neu: [
         "Versionsnummer unten auf der Seite und «Was ist neu?» – nach einem Update erscheint einmal ein kurzer Hinweis.",
       ],
