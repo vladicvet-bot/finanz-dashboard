@@ -59,6 +59,28 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 **Gespeichert** werden die Erfassungen nur in diesem Browser auf diesem Gerät. Kopier sie darum nach jeder Erfassung ins Sheet. Mit «Für Excel kopieren» bekommst du jederzeit alle hier erfassten Werte.
 
+## Sichern & Wiederherstellen
+
+Deine Anpassungen sind nur im Browser des jeweiligen Geräts gespeichert. Safari löscht diese Daten, wenn du die Seite etwa 7 Tage nicht öffnest. Ausnahme: Du hast sie zum Home-Bildschirm hinzugefügt. Deshalb gibt es unter **«Einstellungen und Daten»** zwei Knöpfe:
+
+- **«Sicherung speichern»** erstellt eine kleine Datei `finanz-sicherung-JJJJ-MM-TT.json` auf deinem Gerät. Auf dem iPhone/iPad öffnet sich das Teilen-Menü: **«In Dateien sichern»** wählen, z.B. in OneDrive. Am PC landet die Datei im Ordner «Downloads».
+- **«Sicherung wiederherstellen»** liest so eine Datei wieder ein. Den Knopf gibt es auch auf der Startseite, also bevor eine Excel-Datei geladen ist.
+
+**In der Sicherung:**
+- Einstellungen und Kategorie-Regeln
+- bei den Fixkosten: Konto/Bereich, Namen, Beträge, Rechnungsmonate, Kündigungen und Markierungen
+- die Art pro Vermögenskonto und der Verlauf-Filter
+- die in der App erfassten Vermögensstände und Pikett
+
+**Nicht drin** sind die Daten aus deiner Excel-Datei. Die lädst du auf jedem Gerät wie gewohnt.
+
+**Beim Wiederherstellen:**
+- Einstellungen und angepasste Posten aus der Sicherung ersetzen die gleichen auf dem Gerät. Alles andere bleibt.
+- Vermögensstände werden nur ergänzt, nie überschrieben.
+- Die App zeigt vorher an, was übernommen wird, und fragt nach.
+
+**Datenschutz:** Die Datei wird nirgends hochgeladen. Sie enthält deine persönlichen Einstellungen und Vermögensstände. Bewahre sie privat auf und lege sie nie ins Repository; `.gitignore` schliesst `.json`-Dateien aus. Tipp: Nach grösseren Änderungen eine neue Sicherung speichern. Die App zeigt an, wann die letzte war.
+
 ## Empfohlen: dein Finanz-Sheet als Excel
 
 Am besten liest das Dashboard dein Finanz-Sheet (Google Sheets oder Excel) mit diesen Blättern:
@@ -193,6 +215,7 @@ So schaltest du die Seite ein:
 index.html                  Die Webseite (mit Netzwerk-Sperre)
 css/style.css               Aussehen (hell/dunkel, iPhone/iPad/PC)
 js/xlsx-reader.js           Liest Excel und CSV direkt im Browser
+js/sicherung.js             Sichern & Wiederherstellen der Anpassungen (Datei bleibt auf dem Gerät)
 js/rechnen.js               Erkennt Spalten/Bank-Formate, Kategorie-Regeln, rechnet Monate,
                             Sparquote, Kontostand und Warnungen aus
 js/app.js                   Bedienung, Diagramme und Speichern auf dem Gerät
@@ -200,7 +223,7 @@ vendor/chart.umd.min.js     Diagramm-Bibliothek Chart.js 4.5.1 (MIT-Lizenz)
 sw.js, manifest.webmanifest Offline-Funktion und «App» auf dem Home-Bildschirm
 beispieldaten/              Erfundene Beispieldaten (einzige erlaubte Excel-Datei)
 tools/erzeuge_beispieldaten.py  Erzeugt die Beispieldaten neu
-tests/rechnen.test.js       Automatische Tests für die Rechenlogik (nur erfundene Daten)
+tests/                      Automatische Tests für Rechenlogik und Sicherung (nur erfundene Daten)
 ```
 
 Beispieldaten neu erzeugen: `pip install openpyxl` und danach `python3 tools/erzeuge_beispieldaten.py`
@@ -217,7 +240,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 24` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 32` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
@@ -225,6 +248,7 @@ Die Tests prüfen:
 - dass Umbuchungen und die Kreditkarten-Begleichung nicht als Ausgabe zählen,
 - «nicht mitzählen», den ignorierten Planwert Pikett,
 - das Budget je Topf,
-- das Vermögen mit negativen Schulden.
+- das Vermögen mit negativen Schulden,
+- Sichern & Wiederherstellen: fremde oder kaputte Dateien werden abgelehnt, Vermögensstände nie überschrieben.
 
 Alle Testdaten sind **erfunden** und stehen direkt in `tests/rechnen.test.js`. Echte Daten gehören nie in die Tests.

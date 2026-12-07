@@ -2010,6 +2010,94 @@ ${artWahl(k)}</td>
     zeigeAnsicht(nurVermoegenGeladen() ? "vermoegen" : a);
   }
 
+  // ---------- Sichern & Wiederherstellen (Datei bleibt auf dem Gerät) ----------
+  const SPEICHER_LETZTE_SICHERUNG = "finanzDashboard.letzteSicherung.v1";
+  function sicherungInfo() {
+    if (!window.Sicherung) { $("sicherung-block").hidden = true; return; }
+    const d = speicherLesen(SPEICHER_LETZTE_SICHERUNG);
+    const tage = d ? Math.floor((Date.now() - new Date(d).getTime()) / 86400000) : null;
+    $("sicherung-info").textContent = d
+      ? `Letzte Sicherung auf diesem Gerät: ${Format.datum(d.slice(0, 10))}${tage > 30 ? " – Zeit für eine neue Sicherung." : "."}`
+      : "Auf diesem Gerät wurde noch keine Sicherung gespeichert.";
+  }
+  sicherungInfo();
+
+  const istIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  $("sicherung-erstellen").addEventListener("click", async () => {
+    const S = window.Sicherung;
+    const sicherung = S.erstellen(speicherLesen);
+    const name = S.dateiname();
+    const text = JSON.stringify(sicherung, null, 1);
+    const fertig = () => {
+      speicherSchreiben(SPEICHER_LETZTE_SICHERUNG, new Date().toISOString());
+      sicherungInfo();
+    };
+    // iPhone/iPad: Teilen-Menü («In Dateien sichern») – zuverlässiger als ein Download, auch als Home-Bildschirm-App
+    if (istIOS() && navigator.canShare) {
+      try {
+        const datei = new File([text], name, { type: "application/json" });
+        if (navigator.canShare({ files: [datei] })) {
+          await navigator.share({ files: [datei] });
+          fertig();
+          melde(`✓ Sicherung «${name}» erstellt. Bewahre sie in «Dateien» oder OneDrive auf – nicht im öffentlichen Repository.`);
+          return;
+        }
+      } catch (e) {
+        if (e && e.name === "AbortError") return;   // abgebrochen
+      }
+    }
+    const url = URL.createObjectURL(new Blob([text], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = name; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    fertig();
+    melde(`✓ Sicherung «${name}» gespeichert (Ordner «Downloads»). Bewahre sie gut auf – nicht im öffentlichen Repository.`);
+  });
+
+  for (const k of document.querySelectorAll("[data-sicherung-laden]")) {
+    k.addEventListener("click", () => {
+      if (!window.Sicherung) { melde("✗ Die Sicherungs-Funktion konnte nicht geladen werden. Bitte die Seite neu laden.", true); return; }
+      $("sicherung-datei").value = ""; $("sicherung-datei").click();
+    });
+  }
+  $("sicherung-datei").addEventListener("change", async e => {
+    const datei = e.target.files && e.target.files[0];
+    if (!datei) return;
+    const S = window.Sicherung;
+    let sicherung;
+    try {
+      sicherung = S.lesen(await datei.text());
+    } catch (err) {
+      melde(`✗ ${err instanceof S.SicherungsFehler ? err.message : "Die Datei konnte nicht gelesen werden."}`, true);
+      return;
+    }
+    const alt = {};
+    for (const [name, key] of Object.entries(S.SCHLUESSEL)) alt[name] = speicherLesen(key);
+    const { werte, zusammenfassung: z } = S.zusammenfuehren(alt, sicherung);
+    const teile = [];
+    if (z.einstellungen) teile.push("Einstellungen und Regeln");
+    const anz = (n, eins, mehr) => `${n} ${n === 1 ? eins : mehr}`;
+    if (z.fixkosten) teile.push(anz(z.fixkosten, "angepasster Fixkosten-Posten", "angepasste Fixkosten-Posten"));
+    if (z.markierungen) teile.push(anz(z.markierungen, "Markierung (Prüfen/Kündigen)", "Markierungen (Prüfen/Kündigen)"));
+    if (z.artKonten) teile.push(`Art bei ${anz(z.artKonten, "Vermögenskonto", "Vermögenskonten")}`);
+    if (z.vermoegen) teile.push(anz(z.vermoegen, "Vermögensstand", "Vermögensstände"));
+    if (z.pikett) teile.push(anz(z.pikett, "Pikett-Eintrag", "Pikett-Einträge"));
+    const vom = sicherung.erstellt ? ` vom ${Format.datum(sicherung.erstellt.slice(0, 10))}` : "";
+    if (!confirm(`Sicherung${vom} wiederherstellen?\n\n${teile.length ? "• " + teile.join("\n• ") : "Nichts Neues."}`
+      + `\n\nGleiche Einstellungen und Posten werden durch die Sicherung ersetzt. Bereits erfasste Vermögensstände bleiben unverändert`
+      + `${z.uebersprungen ? ` (${z.uebersprungen} schon vorhanden)` : ""}.`)) return;
+    for (const [name, wert] of Object.entries(werte)) {
+      if (!speicherSchreiben(S.SCHLUESSEL[name], wert)) { melde("✗ Speichern fehlgeschlagen (Speicher voll oder gesperrt).", true); return; }
+    }
+    try { sessionStorage.setItem("finanzDashboard.meldung", `✓ Sicherung${vom} wiederhergestellt.`); } catch { /* egal */ }
+    location.reload();   // alles mit den wiederhergestellten Werten neu aufbauen
+  });
+  try {
+    const m = sessionStorage.getItem("finanzDashboard.meldung");
+    if (m) { sessionStorage.removeItem("finanzDashboard.meldung"); melde(m); }
+  } catch { /* egal */ }
+
   // Offline-Funktion (nur über https, z.B. GitHub Pages)
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("sw.js").catch(() => { /* ohne Offline-Modus weiter */ });

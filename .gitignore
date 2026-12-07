@@ -20,6 +20,10 @@
 !beispieldaten/
 !beispieldaten/beispiel-finanzen.xlsx
 
+# Sicherungen aus der App (enthalten persönliche Einstellungen und Vermögensstände)
+*.[jJ][sS][oO][nN]
+finanz-sicherung*
+
 # Systemdateien
 .DS_Store
 Thumbs.db

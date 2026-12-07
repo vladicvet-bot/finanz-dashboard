@@ -39,6 +39,7 @@
       </label>
       <input type="file" id="datei" class="unsichtbar" multiple
              accept=".xlsx,.xlsm,.csv,.txt,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv,text/plain">
+      <input type="file" id="sicherung-datei" accept=".json,application/json" hidden>
     </div>
   </header>
 
@@ -58,6 +59,7 @@
           <button class="knopf knopf-gross" type="button" id="beispiel">Beispieldaten ansehen</button>
         </div>
         <p class="start-oder"><button class="link-knopf" type="button" id="start-vermoegen">Nur Vermögen erfassen →</button></p>
+        <p class="start-oder"><button class="link-knopf" type="button" data-sicherung-laden>Sicherung wiederherstellen</button></p>
         <p class="klein">Finanz-Sheet als Excel (Blätter «Ausgaben», «Einnahmen», «Fixkosten»), Haushaltsbuch mit den Spalten Datum, Kategorie, Beschreibung, Einnahmen (CHF), Ausgaben (CHF), Zahlungsmittel, Saldo – oder Bank-Export (z.B. Raiffeisen CSV). Mehrere Dateien gleichzeitig sind möglich.</p>
       </div>
     </section>
@@ -305,6 +307,15 @@
               <textarea id="e-regeln" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Kategorie-Regeln"></textarea>
               <button class="knopf knopf-klein" type="button" id="regeln-standard">Standard-Regeln wiederherstellen</button>
             </div>
+            <div class="einst-block" id="sicherung-block">
+              <h3>Sichern &amp; Wiederherstellen</h3>
+              <p class="klein-hinweis">Speichert deine Anpassungen in eine kleine Datei auf diesem Gerät, ohne Upload: Einstellungen und Regeln, Konto/Bereich, Namen, Beträge, Rechnungsmonate und Kündigungen der Fixkosten, die Art pro Vermögenskonto sowie die in der App erfassten Vermögensstände und Pikett. Die Excel-Daten selbst sind nicht drin, die lädst du auf jedem Gerät neu. Mit der Datei überträgst du alles auf iPhone, iPad oder PC oder holst es nach einem Datenverlust zurück.</p>
+              <div class="knopf-reihe">
+                <button class="knopf knopf-klein" type="button" id="sicherung-erstellen">Sicherung speichern</button>
+                <button class="knopf knopf-klein" type="button" data-sicherung-laden>Sicherung wiederherstellen</button>
+              </div>
+              <p class="klein-hinweis" id="sicherung-info"></p>
+            </div>
             <div class="daten-info">
               <p id="speicher-info"></p>
               <button class="knopf knopf-gefahr" type="button" id="loeschen">Daten von diesem Gerät löschen</button>
@@ -527,6 +538,7 @@
   <script src="vendor/chart.umd.min.js"></script>
   <script src="js/xlsx-reader.js"></script>
   <script src="js/rechnen.js"></script>
+  <script src="js/sicherung.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

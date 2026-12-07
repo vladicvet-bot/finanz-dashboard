@@ -742,3 +742,6 @@ input[type="date"] { font: inherit; font-size: 16px; color: var(--text); backgro
 .fx-monate-fuss { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .fx-monate-fuss .klein-hinweis { flex: 1 1 180px; }
 @media (min-width: 700px) { .fx-monate { grid-template-columns: repeat(12, minmax(0, 1fr)); } }
+
+/* Sichern & Wiederherstellen */
+.knopf-reihe { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 4px; }
