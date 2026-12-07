@@ -7,13 +7,14 @@
  * Nach Änderungen am Code: VERSION erhöhen, damit Geräte die neue
  * Version laden.
  */
-const VERSION = "finanz-dashboard-v23";
+const VERSION = "finanz-dashboard-v24";
 const DATEIEN = [
   "./",
   "index.html",
   "css/style.css",
   "js/xlsx-reader.js",
   "js/rechnen.js",
+  "js/sicherung.js",
   "js/app.js",
   "vendor/chart.umd.min.js",
   "manifest.webmanifest",
