@@ -32,12 +32,13 @@ Oben im Reiter **«Fixkosten»** (braucht dein Finanz-Excel mit dem Blatt «Fixk
 - **Konto und Bereich selbst zuordnen:** Bei jedem Posten kannst du das Konto (z.B. Privat oder Gem. Konto) und den Bereich ändern. Standard ist die Spalte «Konto» aus deinem Excel. Eigene Änderungen werden als «geändert» markiert und nur auf dem Gerät gespeichert.
 - **Kalender** der nächsten 12 Monate: wann welche Jahres- und Quartalsrechnungen kommen. Dazu ein Hinweis, welche Posten noch keine Fälligkeit haben.
 
-## Vermögen erfassen (jeden Monat am 30.)
+## Vermögen erfassen (jeden Monat am 27.)
 
 Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 **So erfasst du:**
-1. Tippe in der Ansicht «Vermögen» auf **«＋ Erfassung vom 30.»**. Der Stichtag ist schon auf den 30. des laufenden Monats gesetzt (im Februar auf den letzten Tag).
+1. Tippe in der Ansicht «Vermögen» auf **«＋ Erfassung vom 27.»**. Der Stichtag ist schon auf den 27. des laufenden Monats gesetzt. Am 27. sind Lohn und Daueraufträge gebucht, die Saldi sind also aussagekräftig. Das Datum kannst du im Formular ändern.
+   - Seit 25.11.2026 gilt der 27. Ältere Erfassungen mit einem anderen Stichtag (z.B. vom 30. oder vom Monatsende) bleiben unverändert und zählen im Verlauf weiter für ihren Monat.
 2. Trag pro Konto den **Stand CHF** ein. Leere Felder bedeuten «nicht erfasst», es wird nichts geschätzt.
    - **Schulden** (Kreditkarte) darfst du positiv eintippen, sie werden negativ gespeichert.
    - **Eingezahlt CHF** gibt es nur bei Vorsorge und Investment, das Feld ist freiwillig.
@@ -70,7 +71,7 @@ Am besten liest das Dashboard dein Finanz-Sheet (Google Sheets oder Excel) mit d
 
 | **Vermögen** | Stichtag · Konto / Anlage · Art · Stand CHF · Eingezahlt CHF · Notiz |
 
-**Blatt «Vermögen»:** Einmal im Monat, am letzten Tag des Monats, trägst du pro Konto und Anlage eine Zeile mit dem Stand ein. Das dauert etwa 5 Minuten.
+**Blatt «Vermögen»:** Einmal im Monat, am 27., trägst du pro Konto und Anlage eine Zeile mit dem Stand ein. Das dauert etwa 5 Minuten.
 - **Art:** Konto · Rücklage · Vorsorge · Investment · Schulden · Kinder
 - **Schulden**, zum Beispiel die Kreditkarte, trägst du als negativen Betrag ein.
 - **Eingezahlt CHF** brauchst du nur bei Vorsorge und Investments, also die Summe aller bisherigen Einzahlungen. Damit zeigt das Dashboard Gewinn oder Verlust.
@@ -127,8 +128,9 @@ Statt oder zusätzlich zum Haushaltsbuch kannst du die **CSV-Exporte deiner Bank
 
 - **Mehrere Dateien** gleichzeitig wählen oder später mit «Datei hinzufügen» ergänzen. Jedes Konto wird separat geführt, der Kontostand ist die Summe aller Konten.
 - **Keine Doppelten:** Lädst du einen neuen Export vom gleichen Konto, ersetzt er die alten Buchungen im selben Zeitraum.
-- **Kategorien** werden aus dem Buchungstext erkannt, zum Beispiel «Migros» → Lebensmittel. Die Regeln kannst du unter «Einstellungen und Daten» anpassen. Dort siehst du auch die häufigsten Texte, die noch keine Kategorie haben.
-- **Umbuchungen** zwischen deinen eigenen Konten (Sparkonto, Revolut-Aufladung, Kreditkarten-Rechnung) erkennen die Standard-Regeln als «Umbuchung». So zählt nichts doppelt.
+- **Kategorien** werden aus dem Buchungstext erkannt, zum Beispiel «Coop» → Lebensmittel. Die Regeln kannst du unter «Einstellungen und Daten» anpassen. Dort siehst du auch die häufigsten Texte, die noch keine Kategorie haben.
+- **Umbuchungen** zwischen deinen eigenen Konten (Sparkonto, Kreditkarten-Rechnung) erkennen die Standard-Regeln als «Umbuchung». So zählt nichts doppelt.
+- **Eigene Regeln:** Die Standard-Regeln enthalten bewusst nur allgemeine Begriffe und keine Namen von bestimmten Banken, Karten oder Apps. Deine persönlichen Regeln (z.B. «Name deiner Karte oder App => Umbuchung») trägst du unter **«Einstellungen und Daten»** ein. Sie bleiben nur auf deinem Gerät und kommen nie ins Repository.
 - **Datenschutz:** Von der IBAN werden nur die letzten 4 Ziffern gespeichert, zum Beispiel «Raiffeisen ···1234».
 - **Achtung:** Lade nicht dieselben Ausgaben doppelt, zum Beispiel das Haushaltsbuch **und** den Bank-Export für denselben Zeitraum. Das Dashboard warnt dich in diesem Fall.
 
@@ -198,6 +200,7 @@ vendor/chart.umd.min.js     Diagramm-Bibliothek Chart.js 4.5.1 (MIT-Lizenz)
 sw.js, manifest.webmanifest Offline-Funktion und «App» auf dem Home-Bildschirm
 beispieldaten/              Erfundene Beispieldaten (einzige erlaubte Excel-Datei)
 tools/erzeuge_beispieldaten.py  Erzeugt die Beispieldaten neu
+tests/rechnen.test.js       Automatische Tests für die Rechenlogik (nur erfundene Daten)
 ```
 
 Beispieldaten neu erzeugen: `pip install openpyxl` und danach `python3 tools/erzeuge_beispieldaten.py`
@@ -205,3 +208,23 @@ Beispieldaten neu erzeugen: `pip install openpyxl` und danach `python3 tools/erz
 Nach Änderungen am Code erhöhst du in `sw.js` die Zeile `VERSION`, damit iPhone und iPad die neue Version laden.
 
 Zum lokalen Testen am PC: Starte im Projektordner `python3 -m http.server` und öffne `http://localhost:8000`.
+
+## Automatische Tests
+
+Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu brauchst du nur **Node.js** (ab Version 18). Es wird nichts installiert, und es gibt keine weiteren Abhängigkeiten.
+
+```
+node --test
+```
+
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 24` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+
+Die Tests prüfen:
+- die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
+- Fixkosten pro Monat und Fälligkeiten,
+- dass Umbuchungen und die Kreditkarten-Begleichung nicht als Ausgabe zählen,
+- «nicht mitzählen», den ignorierten Planwert Pikett,
+- das Budget je Topf,
+- das Vermögen mit negativen Schulden.
+
+Alle Testdaten sind **erfunden** und stehen direkt in `tests/rechnen.test.js`. Echte Daten gehören nie in die Tests.

@@ -22,7 +22,7 @@ random.seed(42)  # immer dieselben "Zufallszahlen" -> reproduzierbar
 MONATE = [(2025, m) for m in range(1, 13)] + [(2026, m) for m in range(1, 12)]
 LETZTER_TAG = date(2026, 11, 20)  # der aktuelle Monat ist noch nicht fertig
 
-ZAHLMITTEL = ["Raiffeisen", "Migros Kreditkarte", "Andere", "", ""]  # oft unbekannt (leer)
+ZAHLMITTEL = ["Debitkarte", "Kreditkarte", "Andere", "", ""]  # oft unbekannt (leer)
 
 
 def betrag(von, bis):
@@ -70,7 +70,7 @@ TEILER = {"monatlich": 1, "vierteljährlich": 3, "halbjährlich": 6, "jährlich"
 # ---------------- Variable Ausgaben ----------------
 # Kategorie, Geschäfte, Anzahl/Monat, Betrag von–bis, Konto
 VARIABEL = [
-    ("Lebensmittel", ["Migros", "Coop", "Lidl", "Denner", "Bäckerei", "Dorfladen"], (9, 13), 12, 140, "Gem. Konto"),
+    ("Lebensmittel", ["Supermarkt", "Coop", "Lidl", "Denner", "Bäckerei", "Dorfladen"], (9, 13), 12, 140, "Gem. Konto"),
     ("Auswärts & Kaffee", ["Café", "Restaurant", "Kantine", "Take-away", "Pizzeria"], (4, 8), 6, 75, "Privat"),
     ("Auto & Parkplatz", ["Tankstelle", "Parkhaus", "Waschanlage", "ÖV-Billett"], (2, 4), 4, 95, "Privat"),
     ("Kleider & Coiffeur", ["Coiffeur", "Kleidergeschäft", "Sportgeschäft"], (0, 2), 35, 160, "Privat"),
@@ -91,16 +91,16 @@ for jahr, monat in MONATE:
             ausgaben.append((d, random.choice(orte), kat, betrag(von, bis), konto, random.choice(ZAHLMITTEL), ""))
 
     if (jahr, monat) in [(2025, 7), (2026, 7)]:
-        ausgaben.append((tag(jahr, monat, 12), "Ferienwohnung", "Freizeit & Geschenke", 1240.00, "Gem. Konto", "Migros Kreditkarte", ""))
+        ausgaben.append((tag(jahr, monat, 12), "Ferienwohnung", "Freizeit & Geschenke", 1240.00, "Gem. Konto", "Kreditkarte", ""))
     if monat == 12:
-        ausgaben.append((tag(jahr, monat, 18), "Weihnachtsgeschenke", "Freizeit & Geschenke", betrag(250, 400), "Privat", "Raiffeisen", ""))
+        ausgaben.append((tag(jahr, monat, 18), "Weihnachtsgeschenke", "Freizeit & Geschenke", betrag(250, 400), "Privat", "Debitkarte", ""))
 
     # ABSICHTLICHE AUFFÄLLIGKEITEN im Oktober 2026 (zum Testen der Warnungen)
     if (jahr, monat) == (2026, 10):
-        ausgaben.append((tag(jahr, monat, 9), "Städtereise Hotel", "Freizeit & Geschenke", 865.40, "Privat", "Migros Kreditkarte", "EUR 912.00"))
-        ausgaben.append((tag(jahr, monat, 21), "Möbelhaus Sofa", "Haushalt & Diverses", 720.00, "Gem. Konto", "Raiffeisen", ""))
+        ausgaben.append((tag(jahr, monat, 9), "Städtereise Hotel", "Freizeit & Geschenke", 865.40, "Privat", "Kreditkarte", "EUR 912.00"))
+        ausgaben.append((tag(jahr, monat, 21), "Möbelhaus Sofa", "Haushalt & Diverses", 720.00, "Gem. Konto", "Debitkarte", ""))
         for d, was, b in [(3, "Restaurant", 92.50), (14, "Geburtstagsessen", 168.00), (25, "Brunch", 64.00)]:
-            ausgaben.append((tag(jahr, monat, d), was, "Auswärts & Kaffee", b, "Privat", "Raiffeisen", ""))
+            ausgaben.append((tag(jahr, monat, d), was, "Auswärts & Kaffee", b, "Privat", "Debitkarte", ""))
 
     # Einnahmen (der Lohn steht bei den Fixkosten)
     if random.random() < 0.8 and tag(jahr, monat, 26) <= LETZTER_TAG:
@@ -187,7 +187,7 @@ for r in einnahmen:
     ws.cell(ws.max_row, 1).number_format = "dd.mm.yyyy"
     ws.cell(ws.max_row, 4).number_format = "#,##0.00"
 
-# ---------------- Vermögen (Stand pro Konto am Monatsende) ----------------
+# ---------------- Vermögen (Stand pro Konto am 27. des Monats) ----------------
 import calendar
 vm = wb.create_sheet("Vermögen")
 kopf(vm, ["Stichtag", "Konto / Anlage", "Art", "Stand CHF", "Eingezahlt CHF", "Notiz"], (12, 24, 14, 14, 16, 16))
@@ -199,7 +199,7 @@ ARTEN_VM = {"Privatkonto": "Konto", "Gem. Konto": "Konto", "Zweitkonto": "Konto"
             "Sparkonto": "Konto", "Säule 3a": "Vorsorge", "Depot": "Investment", "Krypto": "Investment",
             "Kinderkonto A": "Kinder", "Kinderkonto B": "Kinder"}
 for jahr, monat in MONATE[:-1]:  # der laufende Monat ist noch nicht abgeschlossen
-    stichtag = date(jahr, monat, calendar.monthrange(jahr, monat)[1])
+    stichtag = date(jahr, monat, 27)  # Stichtag: der 27.
     stand["Privatkonto"] = round(max(800, stand["Privatkonto"] + random.uniform(-900, 1100)), 2)
     stand["Gem. Konto"] = round(max(400, stand["Gem. Konto"] + random.uniform(-500, 500)), 2)
     stand["Rechnungskonto"] = round(max(300, stand["Rechnungskonto"] + random.uniform(-900, 900)), 2)

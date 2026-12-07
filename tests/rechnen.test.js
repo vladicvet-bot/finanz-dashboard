@@ -1,0 +1,401 @@
+/*
+ * Automatische Tests für js/rechnen.js
+ *
+ * Start:  node --test
+ * Ohne Abhängigkeiten – nur der eingebaute Test-Runner von Node (ab Version 18).
+ * Alle Testdaten sind ERFUNDEN und stehen direkt in dieser Datei.
+ */
+"use strict";
+const { test, describe } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+
+// rechnen.js ist für den Browser geschrieben (setzt window.Analyse).
+// Hier wird es in einer kleinen Sandbox mit einem «window»-Objekt geladen.
+function ladeAnalyse() {
+  const code = fs.readFileSync(path.join(__dirname, "..", "js", "rechnen.js"), "utf8");
+  const window = {
+    // einfache Formatierung für die Texte der Warnungen
+    Format: {
+      chf: v => `CHF ${Number(v).toFixed(2)}`,
+      prozent: v => `${(v * 100).toFixed(1)} %`,
+      datum: iso => iso,
+    },
+  };
+  vm.runInNewContext(code, { window });
+  return window.Analyse;
+}
+const A = ladeAnalyse();
+
+// Objekte aus der Sandbox haben eigene Prototypen -> über JSON vergleichen
+const gleich = (ist, soll, text) => assert.deepEqual(JSON.parse(JSON.stringify(ist)), soll, text);
+// Werte auf Rappen genau vergleichen
+const rappen = (ist, soll, text) => assert.equal(Math.round(ist * 100), Math.round(soll * 100), text);
+
+// ---------- Erfundene Arbeitsmappe im Format des Finanz-Sheets ----------
+// (So, wie der Excel-Leser sie liefert: [{ name, zeilen: [[...], ...] }])
+function beispielMappe() {
+  return [
+    {
+      name: "Übersicht",
+      zeilen: [
+        [],
+        ["", "Finanz-Übersicht"],
+        [],
+        ["", "Monat", "01.10.2026"],
+        [], [], [],
+        ["", "Topf", "Budget"],
+        ["", "Privat", 800],
+        ["", "Gem. Konto", "1'200.00"],
+        ["", "Total", 2000],
+        [],
+      ],
+    },
+    {
+      name: "Ausgaben",
+      zeilen: [
+        ["Datum", "Was / Geschäft", "Kategorie", "Betrag CHF", "Konto", "Zahlmittel", "Notiz"],
+        ["03.10.2026", "Wocheneinkauf", "Lebensmittel", 120.5, "Gem. Konto", "Debitkarte", ""],
+        ["12.10.2026", "Pizzeria", "Auswärts & Kaffee", 64, "Privat", "Kreditkarte", ""],
+        ["", "", "", "", "", "", ""],
+        ["20.10.2026", "ohne Betrag", "Lebensmittel", "", "Privat", "", ""],
+      ],
+    },
+    {
+      name: "Einnahmen",
+      zeilen: [
+        ["Datum", "Was / Quelle", "Kategorie", "Betrag CHF", "Konto"],
+        ["25.10.2026", "Arbeitgeber", "Lohn", 5000, "Privat"],
+      ],
+    },
+    {
+      name: "Fixkosten",
+      zeilen: [
+        ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Pro Monat", "Konto", "Notiz", "Über Cler", "Fällig"],
+        ["Miete", "Wohnen", "monatlich", 1500, "=FORMEL", "Gem. Konto", "", false, ""],
+        ["Hausrat", "Versicherungen", "jährlich", 240, 999, "Gem. Konto", "", "ja", "Apr"],
+      ],
+    },
+    {
+      name: "Vermögen",
+      zeilen: [
+        ["Stichtag", "Konto / Anlage", "Art", "Stand CHF", "Eingezahlt CHF", "Notiz"],
+        ["27.10.2026", "Bank A", "Konto", 3000, "", ""],
+        ["27.10.2026", "Karte Z", "Schulden", 400, "", "positiv eingetragen"],
+      ],
+    },
+  ];
+}
+
+// =====================================================================
+describe("Erkennung der Blätter und Spalten", () => {
+  test("Finanz-Sheet wird an den Blattnamen erkannt", () => {
+    const r = A.ausArbeitsmappe(beispielMappe(), "test.xlsx");
+    assert.equal(r.typ, "sheet");
+    assert.equal(r.anzahlAusgaben, 2);
+    assert.equal(r.anzahlEinnahmen, 1);
+    assert.equal(r.uebersprungen, 1, "Zeile ohne Betrag wird übersprungen, leere Zeile ignoriert");
+    assert.equal(r.fixkosten.length, 2);
+    assert.equal(r.vermoegen.length, 2);
+    assert.equal(r.von, "2026-10-03");
+    assert.equal(r.bis, "2026-10-25");
+  });
+
+  test("Spalten der Ausgaben werden richtig zugeordnet", () => {
+    const r = A.ausArbeitsmappe(beispielMappe());
+    const b = r.buchungen.find(x => x.beschreibung === "Pizzeria");
+    assert.equal(b.datum, "2026-10-12");
+    assert.equal(b.kategorieDatei, "Auswärts & Kaffee");
+    assert.equal(b.konto, "Privat");
+    assert.equal(b.zahlungsmittelDatei, "Kreditkarte");
+    assert.equal(b.ausgabe, 64);
+    assert.equal(b.einnahme, 0);
+    const lohn = r.buchungen.find(x => x.kategorieDatei === "Lohn");
+    assert.equal(lohn.einnahme, 5000);
+  });
+
+  test("Fixkosten-Blatt mit anderem Namen wird an den Spalten erkannt", () => {
+    const r = A.ausArbeitsmappe([{
+      name: "Tabelle1",
+      zeilen: [
+        ["Meine Fixkosten"],
+        [],
+        ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Konto"],
+        ["Handy", "Telefon", "monatlich", 30, "Privat"],
+      ],
+    }]);
+    assert.equal(r.typ, "sheet");
+    assert.equal(r.fixkosten.length, 1);
+    assert.equal(r.fixkosten[0].posten, "Handy");
+  });
+
+  test("Unbekannte Datei: Fehler nennt Blätter und Spalten, aber keine Werte", () => {
+    assert.throws(
+      () => A.ausArbeitsmappe([{ name: "Irgendwas", zeilen: [["Spalte A", "Spalte B"], ["geheim", 123]] }]),
+      e => {
+        assert.match(e.details, /«Irgendwas»: Spalte A · Spalte B/);
+        assert.doesNotMatch(e.details, /geheim|123/);
+        return true;
+      },
+    );
+  });
+
+  test("Bank-Export (Raiffeisen-CSV-Format) wird erkannt, IBAN nur gekürzt", () => {
+    const r = A.ausArbeitsmappe([{
+      name: "export",
+      zeilen: [
+        ["IBAN", "Booked At", "Text", "Credit/Debit Amount", "Balance", "Valuta Date"],
+        ["CH00 0000 0000 0000 0000 9", "2026-10-02 00:00:00.0", "Einkauf Laden", "-45.30", "1954.70", "2026-10-02"],
+        ["CH00 0000 0000 0000 0000 9", "2026-10-01 00:00:00.0", "Gutschrift Lohn", "2000.00", "2000.00", "2026-10-01"],
+      ],
+    }]);
+    assert.equal(r.typ, "tabelle");
+    assert.equal(r.istBank, true);
+    assert.equal(r.konto, "Raiffeisen ···0009");
+    assert.ok(!JSON.stringify(r).includes("CH00 0000"), "volle IBAN darf nirgends vorkommen");
+    assert.equal(r.buchungen[0].datum, "2026-10-01", "älteste Buchung zuerst");
+    assert.equal(r.buchungen[1].ausgabe, 45.3);
+  });
+
+  test("Beträge und Daten in Schweizer Schreibweise", () => {
+    assert.equal(A.zuBetrag("1'234.50"), 1234.5);
+    assert.equal(A.zuBetrag("CHF −20.00"), -20);
+    assert.equal(A.zuBetrag("1.234,50"), 1234.5);
+    assert.equal(A.zuDatum("27.11.26"), "2026-11-27");
+    assert.equal(A.zuDatum(46000), "2025-12-09", "Excel-Datumszahl");
+    assert.equal(A.zuDatum("31.13.2026"), null);
+  });
+});
+
+// =====================================================================
+describe("Fixkosten pro Monat", () => {
+  const blatt = rhythmen => A.ausArbeitsmappe([{
+    name: "Fixkosten",
+    zeilen: [["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Pro Monat", "Konto", "Fällig"]]
+      .concat(rhythmen.map(([posten, rhythmus, betrag, faellig]) => [posten, "Diverses", rhythmus, betrag, 1, "Privat", faellig || ""])),
+  }]).fixkosten;
+
+  test("Pro Monat = Betrag × Häufigkeit ÷ 12 (die Spalte «Pro Monat» wird neu berechnet)", () => {
+    const f = blatt([
+      ["Monatlich", "monatlich", 100],
+      ["Quartal", "vierteljährlich", 300],
+      ["Halbjahr", "halbjährlich", 600],
+      ["Jahr", "jährlich", 1200],
+      ["Drei Jahre", "alle 3 Jahre", 360],
+    ]);
+    const pro = Object.fromEntries(f.map(x => [x.posten, x.proMonat]));
+    gleich(pro, { Monatlich: 100, Quartal: 100, Halbjahr: 100, Jahr: 100, "Drei Jahre": 10 });
+  });
+
+  test("Fälligkeit: Monatsnamen und Zahlen werden gelesen", () => {
+    const f = blatt([["Q", "vierteljährlich", 30, "Jan, Apr, Jul, Okt"], ["J", "jährlich", 10, "März"], ["M", "monatlich", 5]]);
+    gleich(f[0].faellig, [1, 4, 7, 10]);
+    gleich(f[1].faellig, [3]);
+    assert.equal(f[2].faellig.length, 12, "monatlich ohne Angabe = jeden Monat");
+  });
+
+  test("Fixkosten zählen in jedem Monat als Ausgabe (Haushalts-Sicht)", () => {
+    const fix = blatt([["Miete", "monatlich", 1500], ["Versicherung", "jährlich", 600]]);
+    const liste = A.fixBuchungen(fix, ["2026-09", "2026-10"]);
+    A.zuordnen(liste, "");
+    const d = A.berechne(liste, ["Umbuchung"]);
+    rappen(d.proMonat["2026-10"].ausgaben, 1550);
+    rappen(d.proMonat["2026-10"].fixAusgaben, 1550);
+  });
+
+  test("Gekündigte Posten zählen ab dem Kündigungsmonat nicht mehr", () => {
+    const fix = blatt([["Abo", "monatlich", 20]]).map(f => ({ ...f, gekuendigtAb: "2026-10" }));
+    const liste = A.fixBuchungen(fix, ["2026-09", "2026-10", "2026-11"]);
+    gleich(liste.map(b => b.datum), ["2026-09-01"]);
+  });
+});
+
+// =====================================================================
+describe("Umbuchungen und Kreditkarten-Begleichung zählen nicht als Ausgabe", () => {
+  const buchung = (datum, beschreibung, einnahme, ausgabe, extra = {}) =>
+    ({ datum, beschreibung, kategorieDatei: "", zahlungsmittelDatei: "", konto: "Bank ···0001", einnahme, ausgabe, saldo: null, nr: 0, ...extra });
+
+  test("Bank-Buchungen mit den Standard-Regeln", () => {
+    const liste = [
+      buchung("2026-10-25", "Gutschrift Lohn Arbeitgeber", 5000, 0),
+      buchung("2026-10-03", "Einkauf Coop", 0, 200),
+      buchung("2026-10-10", "Übertrag auf Sparkonto", 0, 1000),
+      buchung("2026-10-28", "Kreditkarte Monatsrechnung", 0, 800),
+      buchung("2026-10-29", "Rückzahlung vom Sparkonto", 300, 0),
+    ];
+    A.zuordnen(liste, A.STANDARD_REGELN);
+    const pm = A.berechne(liste, ["Umbuchung"]).proMonat["2026-10"];
+    rappen(pm.einnahmen, 5000, "Rückzahlung vom eigenen Konto ist kein Einkommen");
+    rappen(pm.ausgaben, 200, "nur der Einkauf zählt als Ausgabe");
+    rappen(pm.umbuchungRaus, 1800);
+    rappen(pm.umbuchungRein, 300);
+    assert.equal(liste.find(b => /Kreditkarte/.test(b.beschreibung)).kategorie, "Umbuchung");
+  });
+
+  test("Kategorie aus dem Sheet hat Vorrang vor den Regeln", () => {
+    const liste = [buchung("2026-10-03", "Kreditkarte", 0, 50, { kategorieDatei: "Kleider", quelle: "sheet" })];
+    A.zuordnen(liste, A.STANDARD_REGELN);
+    assert.equal(liste[0].kategorie, "Kleider");
+  });
+
+  test("Fixkosten: Überweisungen (auch Kreditkarten-Rückzahlung) und interne Einzahlungen zählen nicht", () => {
+    const fix = A.ausArbeitsmappe([{
+      name: "Fixkosten",
+      zeilen: [
+        ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Konto"],
+        ["Lohn", "Einnahme", "monatlich", 5000, "Privat"],
+        ["Überweisung aufs Gem. Konto", "Überweisung", "monatlich", 1500, "Privat"],
+        ["Einzahlung von Privat", "Einnahme", "monatlich", 1500, "Gem. Konto"],
+        ["Kreditkarte Rückzahlung", "Überweisung", "monatlich", 400, "Privat"],
+        ["Miete", "Wohnen", "monatlich", 1400, "Gem. Konto"],
+        ["Säule 3a", "Sparen & Investieren", "monatlich", 300, "Privat"],
+      ],
+    }]).fixkosten;
+    const intern = fix.find(f => f.posten === "Einzahlung von Privat");
+    assert.equal(intern.interneEinzahlung, true);
+    assert.equal(intern.vonKonto, "Privat");
+    assert.equal(A.fixArtGenau(intern), "intern");
+
+    const liste = A.fixBuchungen(fix, ["2026-10"]);
+    assert.ok(!liste.some(b => /Überweisung|Rückzahlung|Einzahlung von/.test(b.beschreibung)));
+    A.zuordnen(liste, "");
+    const pm = A.berechne(liste, ["Umbuchung"]).proMonat["2026-10"];
+    rappen(pm.einnahmen, 5000);
+    rappen(pm.ausgaben, 1400, "nur die Miete ist eine Ausgabe");
+    rappen(pm.sparen, 300, "Säule 3a zählt als gespart, nicht als Ausgabe");
+  });
+});
+
+// =====================================================================
+describe("«Nicht mitzählen»", () => {
+  test("Kategorien aus der Liste zählen weder als Einnahme noch als Ausgabe", () => {
+    const liste = [
+      { datum: "2026-10-01", beschreibung: "Lohn", kategorieDatei: "Lohn", einnahme: 4000, ausgabe: 0, konto: "Privat", nr: 0 },
+      { datum: "2026-10-05", beschreibung: "Material", kategorieDatei: "Nebengeschäft", einnahme: 0, ausgabe: 300, konto: "Privat", nr: 1 },
+      { datum: "2026-10-06", beschreibung: "Verkauf", kategorieDatei: "Nebengeschäft", einnahme: 450, ausgabe: 0, konto: "Privat", nr: 2 },
+      { datum: "2026-10-07", beschreibung: "Einkauf", kategorieDatei: "Lebensmittel", einnahme: 0, ausgabe: 100, konto: "Privat", nr: 3 },
+    ];
+    A.zuordnen(liste, "");
+    const pm = A.berechne(liste, ["Umbuchung", " nebengeschäft "]).proMonat["2026-10"];
+    rappen(pm.einnahmen, 4000);
+    rappen(pm.ausgaben, 100);
+    assert.equal(pm.nachKategorie["Nebengeschäft"], undefined);
+  });
+
+  test("Fixkosten-Gruppen aus der Liste fehlen in der Übersicht nach Gruppe", () => {
+    const fix = [
+      { posten: "Miete", gruppe: "Wohnen", haeufigkeit: 12, betrag: 1400, proMonat: 1400, konto: "Privat", faellig: [] },
+      { posten: "Lager", gruppe: "Nebengeschäft", haeufigkeit: 12, betrag: 200, proMonat: 200, konto: "Privat", faellig: [] },
+    ];
+    const u = A.fixUebersicht(fix, { nichtMitzaehlen: "Umbuchung, Nebengeschäft" });
+    gleich(Object.keys(u.nachGruppe), ["Wohnen"]);
+  });
+});
+
+// =====================================================================
+describe("Planwert Pikett wird ignoriert", () => {
+  const fix = A.ausArbeitsmappe([{
+    name: "Fixkosten",
+    zeilen: [
+      ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Konto"],
+      ["Lohn", "Einnahme", "monatlich", 5000, "Privat"],
+      ["Pikettdienst (Planwert)", "Einnahme", "monatlich", 300, "Privat"],
+    ],
+  }]).fixkosten;
+  const opt = { ignorieren: "Pikett" };   // Standard-Einstellung der App
+
+  test("fixArtGenau liefert «ignorieren»", () => {
+    assert.equal(A.fixArtGenau(fix[1], opt), "ignorieren");
+    assert.equal(A.fixArtGenau(fix[0], opt), "einnahme");
+  });
+
+  test("zählt nicht als Einnahme, erscheint aber als ignoriert", () => {
+    const liste = A.fixBuchungen(fix, ["2026-10"], opt);
+    assert.equal(liste.length, 1);
+    A.zuordnen(liste, "");
+    rappen(A.berechne(liste, ["Umbuchung"]).proMonat["2026-10"].einnahmen, 5000);
+    const u = A.fixUebersicht(fix, opt);
+    rappen(u.einnahmen, 5000);
+    rappen(u.ignoriert, 300);
+  });
+});
+
+// =====================================================================
+describe("Budget je Topf", () => {
+  test("Budgets werden aus der Übersicht gelesen (ohne Total-Zeile)", () => {
+    const r = A.ausArbeitsmappe(beispielMappe());
+    gleich(r.budgets, { Privat: 800, "Gem. Konto": 1200 });
+  });
+
+  test("Warnung nur, wenn die variablen Ausgaben eines Topfs das Budget übersteigen", () => {
+    const b = (nr, konto, ausgabe, extra = {}) =>
+      ({ datum: "2026-10-10", beschreibung: "x", kategorieDatei: "Einkauf", konto, einnahme: 0, ausgabe, nr, ...extra });
+    const liste = [
+      { datum: "2026-10-01", beschreibung: "Lohn", kategorieDatei: "Lohn", konto: "Privat", einnahme: 6000, ausgabe: 0, nr: 0 },
+      b(1, "Privat", 500), b(2, "Privat", 400),                 // 900 > 800
+      b(3, "Gem. Konto", 700),                                  // 700 < 1200
+      b(4, "Gem. Konto", 1500, { fix: true }),                  // Fixkosten zählen nicht fürs Budget
+    ];
+    A.zuordnen(liste, "");
+    const daten = A.berechne(liste, ["Umbuchung"]);
+    rappen(daten.proMonat["2026-10"].variabelNachKonto["Privat"], 900);
+    rappen(daten.proMonat["2026-10"].variabelNachKonto["Gem. Konto"], 700);
+    const w = A.warnungen(daten, "2026-10",
+      { kategorieProzent: 30, minSparquote: 10, grosseAusgabe: 5000, budgetsKonto: { Privat: 800, "Gem. Konto": 1200 } },
+      new Date("2026-12-01"));
+    const titel = w.map(x => x.titel);
+    assert.ok(titel.includes("Budget Privat überschritten"));
+    assert.ok(!titel.includes("Budget Gem. Konto überschritten"));
+  });
+});
+
+// =====================================================================
+describe("Vermögen", () => {
+  test("Schulden aus dem Sheet werden negativ, das Total zieht sie ab", () => {
+    const vmListe = A.ausArbeitsmappe(beispielMappe()).vermoegen;
+    const karte = vmListe.find(e => e.konto === "Karte Z");
+    assert.equal(karte.art, "Schulden");
+    assert.equal(karte.stand, -400);
+    const V = A.vermoegenBerechnen(vmListe);
+    rappen(V.proMonat["2026-10"].total, 2600);
+    rappen(V.proMonat["2026-10"].nachArt.Schulden, -400);
+  });
+
+  test("Erfassung in der App: Schulden negativ, «Eingezahlt» nur bei Vorsorge/Investment", () => {
+    const s = A.vermoegenEintrag({ datum: "2026-11-27", konto: "Karte Z", art: "Schulden", stand: "250.50" });
+    assert.equal(s.stand, -250.5);
+    const k = A.vermoegenEintrag({ datum: "2026-11-27", konto: "Bank A", art: "Konto", stand: 100, eingezahlt: 50 });
+    assert.equal(k.eingezahlt, null);
+    const i = A.vermoegenEintrag({ datum: "2026-11-27", konto: "Depot", art: "Investment", stand: 1100, eingezahlt: 1000 });
+    assert.equal(i.eingezahlt, 1000);
+  });
+
+  test("Eingefügter Text (Tab-getrennt) wird gelesen, Kopfzeile übersprungen", () => {
+    const r = A.vermoegenAusText("Stichtag\tKonto\tArt\tStand\n27.11.2026\tBank A\tKonto\t1'000.00\n27.11.2026\tKarte Z\tSchulden\t90");
+    assert.equal(r.fehler.length, 0);
+    gleich(r.eintraege.map(e => e.stand), [1000, -90]);
+  });
+
+  test("Fehlt ein Konto im Monat, zählt sein letzter Stand weiter (markiert als übernommen)", () => {
+    const V = A.vermoegenBerechnen([
+      { datum: "2026-10-27", konto: "Bank A", art: "Konto", stand: 1000 },
+      { datum: "2026-10-27", konto: "Depot", art: "Investment", stand: 500 },
+      { datum: "2026-11-27", konto: "Bank A", art: "Konto", stand: 1200 },
+    ]);
+    const nov = V.proMonat["2026-11"];
+    rappen(nov.total, 1700);
+    assert.equal(nov.uebernommen, 1);
+    rappen(nov.veraenderung, 200, "nur Bank A hat sich verändert");
+  });
+
+  test("Unterschiedliche Stichtage (30. und 27.) landen im richtigen Monat", () => {
+    const V = A.vermoegenBerechnen([
+      { datum: "2026-10-30", konto: "Bank A", art: "Konto", stand: 1000 },
+      { datum: "2026-11-27", konto: "Bank A", art: "Konto", stand: 1100 },
+    ]);
+    gleich(V.monate, ["2026-10", "2026-11"]);
+    rappen(V.proMonat["2026-11"].veraenderung, 100);
+  });
+});
