@@ -5,9 +5,9 @@
  * hier nicht berührt.
  *
  * Nach Änderungen am Code: VERSION erhöhen, damit Geräte die neue
- * Version laden.
+ * Version laden – gleiche Nummer wie in js/version.js (ein Test prüft das).
  */
-const VERSION = "finanz-dashboard-v24";
+const VERSION = "finanz-dashboard-v25";
 const DATEIEN = [
   "./",
   "index.html",
@@ -15,6 +15,7 @@ const DATEIEN = [
   "js/xlsx-reader.js",
   "js/rechnen.js",
   "js/sicherung.js",
+  "js/version.js",
   "js/app.js",
   "vendor/chart.umd.min.js",
   "manifest.webmanifest",

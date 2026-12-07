@@ -2010,6 +2010,44 @@ ${artWahl(k)}</td>
     zeigeAnsicht(nurVermoegenGeladen() ? "vermoegen" : a);
   }
 
+  // ---------- Versionsnummer und «Was ist neu?» ----------
+  const SPEICHER_GESEHEN = "finanzDashboard.gesehenVersion.v1";
+  function versionAnzeigen() {
+    const V = window.FinanzVersion;
+    if (!V) { $("app-version").closest(".fuss-version").hidden = true; return; }
+    $("app-version").textContent = `Version ${V.nummer} vom ${Format.datum(V.datum)}`;
+    $("neu-liste").innerHTML = V.aenderungen.map(a => `
+      <section class="neu-version">
+        <h3>Version ${a.nummer} <small>${Format.datum(a.datum)}</small></h3>
+        <ul>${a.neu.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+      </section>`).join("");
+    // Hinweis nach einem Update – einmal pro neuer Version
+    let gesehen = speicherLesen(SPEICHER_GESEHEN);
+    if (gesehen == null) {
+      // Wer die App schon benutzt hat (Daten auf dem Gerät), sieht die Neuerungen dieser Version einmal
+      let benutzt = false;
+      try { benutzt = Object.keys(localStorage).some(k => k.startsWith("finanzDashboard.") && k !== SPEICHER_GESEHEN); } catch { /* egal */ }
+      if (!benutzt) { speicherSchreiben(SPEICHER_GESEHEN, V.nummer); return; }
+      gesehen = V.nummer - 1;
+    }
+    const neuer = V.aenderungen.filter(a => a.nummer > gesehen);
+    if (!neuer.length) return;
+    $("neu-hinweis-titel").textContent = neuer.length === 1
+      ? `Neu in Version ${V.nummer}` : `Neu seit Version ${gesehen} (jetzt Version ${V.nummer})`;
+    $("neu-hinweis-liste").innerHTML = neuer.flatMap(a => a.neu).map(t => `<li>${esc(t)}</li>`).join("");
+    $("neu-hinweis").hidden = false;
+  }
+  const neuGelesen = () => {
+    $("neu-hinweis").hidden = true;
+    if (window.FinanzVersion) speicherSchreiben(SPEICHER_GESEHEN, window.FinanzVersion.nummer);
+  };
+  $("neu-ok").addEventListener("click", neuGelesen);
+  $("neu-ok2").addEventListener("click", neuGelesen);
+  for (const k of document.querySelectorAll("[data-was-ist-neu]")) {
+    k.addEventListener("click", () => { if (window.FinanzVersion) { neuGelesen(); $("dlg-neu").showModal(); } });
+  }
+  versionAnzeigen();
+
   // ---------- Sichern & Wiederherstellen (Datei bleibt auf dem Gerät) ----------
   const SPEICHER_LETZTE_SICHERUNG = "finanzDashboard.letzteSicherung.v1";
   function sicherungInfo() {

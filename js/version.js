@@ -1,0 +1,59 @@
+/*
+ * Versionsnummer und «Was ist neu?»
+ *
+ * Bei JEDER neuen Version:
+ *   1. «nummer» und «datum» unten erhöhen bzw. setzen
+ *   2. oben in «aenderungen» einen Eintrag ergänzen (kurz, in einfachen Worten)
+ *   3. in sw.js VERSION auf "finanz-dashboard-v<nummer>" setzen
+ * Ein automatischer Test (tests/version.test.js) prüft, dass alles zusammenpasst.
+ */
+(function (g) {
+  "use strict";
+  const aenderungen = [
+    {
+      nummer: 25, datum: "2026-12-07", neu: [
+        "Versionsnummer unten auf der Seite und «Was ist neu?» – nach einem Update erscheint einmal ein kurzer Hinweis.",
+      ],
+    },
+    {
+      nummer: 24, datum: "2026-12-07", neu: [
+        "Sichern & Wiederherstellen: Anpassungen als Datei auf dem Gerät speichern und auf iPhone, iPad oder PC übernehmen.",
+        "Anzeige, wann die letzte Sicherung war.",
+      ],
+    },
+    {
+      nummer: 23, datum: "2026-12-07", neu: [
+        "Vermögen und Pikett werden neu am 27. erfasst («Erfassung vom 27.»). Ältere Erfassungen bleiben unverändert.",
+        "Standard-Regeln und Beispieldaten ohne Namen bestimmter Banken, Karten oder Apps.",
+        "Automatische Tests für die Rechenlogik.",
+      ],
+    },
+    {
+      nummer: 22, datum: "2026-11-25", neu: [
+        "Fixkosten: Gekündigte Posten stehen gesammelt ganz unten.",
+        "Fixkosten: Rechnungsmonate pro Posten änderbar («fällig … ✎»).",
+      ],
+    },
+    {
+      nummer: 21, datum: "2026-11-25", neu: [
+        "Vermögen: Die Karte «Gewinn» zeigt keine doppelten Konten mehr.",
+      ],
+    },
+    {
+      nummer: 20, datum: "2026-11-25", neu: [
+        "Vermögen-Verlauf: Filter 3M, 6M, YTD, 1J, Max und wählbarer Startmonat.",
+      ],
+    },
+    {
+      nummer: 19, datum: "2026-11-25", neu: [
+        "Vermögen: Art pro Konto selbst wählen.",
+      ],
+    },
+    {
+      nummer: 18, datum: "2026-11-25", neu: [
+        "Fixkosten: Kündigung bestätigen, Posten umbenennen und Betrag ändern.",
+      ],
+    },
+  ];
+  g.FinanzVersion = { nummer: aenderungen[0].nummer, datum: aenderungen[0].datum, aenderungen };
+})(typeof window !== "undefined" ? window : globalThis);
