@@ -11,6 +11,13 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 27, datum: "2026-12-07", neu: [
+        "Mehr Datenschutz: Steht im Buchungstext eines Auszugs eine IBAN oder Kartennummer, bleiben nur die letzten 4 Ziffern.",
+        "Der Topf für Rechnungen heisst neu neutral «Rechnungs-Topf». Deine Spalte im Sheet und dein eingetragener Kontostand funktionieren weiter.",
+        "Neu im Projekt: der gemeinsame Fahrplan.",
+      ],
+    },
+    {
       nummer: 26, datum: "2026-12-07", neu: [
         "Updates kommen schneller an: Die App holt neue Versionen sofort statt erst nach einigen Minuten.",
       ],

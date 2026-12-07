@@ -17,7 +17,7 @@ Eine Seite, die man von oben nach unten liest. Jede Karte beantwortet eine Frage
 6. **Lohnen sich meine Investments?** pro Anlage eingezahlt gegenüber heutigem Wert, mit Gewinn oder Verlust
 7. **Was muss ich beachten?** höchstens 3 Hinweise und die nächsten fälligen Rechnungen
 
-Unter **«Mehr Details»** (zugeklappt) findest du die Monatsverläufe, die Sparquote, die Fixkosten nach Gruppe, den Cler-Topf, die Kennzahlen aus dem Sheet und alle Buchungen.
+Unter **«Mehr Details»** (zugeklappt) findest du die Monatsverläufe, die Sparquote, die Fixkosten nach Gruppe, den Rechnungs-Topf, die Kennzahlen aus dem Sheet und alle Buchungen.
 
 ## Fixkosten – dein grösster Hebel
 
@@ -28,7 +28,7 @@ Oben im Reiter **«Fixkosten»** (braucht dein Finanz-Excel mit dem Blatt «Fixk
 - **alle Posten, die teuersten zuerst**, pro Jahr gerechnet. Bei jedem Posten kannst du **«Prüfen»** oder **«Kündigen»** antippen. Oben siehst du dann sofort: *«Wenn du 2 Posten kündigst: + CHF … pro Jahr, Sparquote … → …»*. Die Markierungen bleiben nur auf deinem Gerät.
 - **Kündigung bestätigen:** Nach «Kündigen» erscheint «✓ Kündigung bestätigen» mit «Gilt ab» (Monat). Ab diesem Monat zählt der Posten nicht mehr – weder bei den Fixkosten, im Geldfluss noch im Kalender. Er steht dann ganz unten unter **«Gekündigt»** mit dem Betrag, den du pro Jahr sparst. Frühere Monate bleiben unverändert. «Rückgängig» holt ihn zurück.
 - **Name oder Betrag ändern (✎):** z.B. nach einem Anbieterwechsel. Der Posten zeigt dann «umbenannt (Excel: …)». Dein Excel bleibt unverändert; die Änderung gilt nur auf diesem Gerät. Leer lassen = wieder der Wert aus dem Excel.
-- **Rechnungsmonat ändern:** Bei Posten, die nicht monatlich sind, tippst du auf «fällig … ✎» und wählst die Monate, in denen die Rechnung kommt. Kalender, Vorschau und Cler-Topf rechnen sofort damit. «Wie im Excel» stellt den ursprünglichen Wert wieder her.
+- **Rechnungsmonat ändern:** Bei Posten, die nicht monatlich sind, tippst du auf «fällig … ✎» und wählst die Monate, in denen die Rechnung kommt. Kalender, Vorschau und Rechnungs-Topf rechnen sofort damit. «Wie im Excel» stellt den ursprünglichen Wert wieder her.
 - **Konto und Bereich selbst zuordnen:** Bei jedem Posten kannst du das Konto (z.B. Privat oder Gem. Konto) und den Bereich ändern. Standard ist die Spalte «Konto» aus deinem Excel. Eigene Änderungen werden als «geändert» markiert und nur auf dem Gerät gespeichert.
 - **Kalender** der nächsten 12 Monate: wann welche Jahres- und Quartalsrechnungen kommen. Dazu ein Hinweis, welche Posten noch keine Fälligkeit haben.
 
@@ -61,7 +61,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 26 vom 07.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 27 vom 07.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -99,7 +99,7 @@ Am besten liest das Dashboard dein Finanz-Sheet (Google Sheets oder Excel) mit d
 |---|---|
 | **Ausgaben** | Datum · Was / Geschäft · Kategorie · Betrag CHF · Konto · Zahlmittel · Notiz |
 | **Einnahmen** | Datum · Was / Quelle · Art · Betrag CHF · Konto · Notiz |
-| **Fixkosten** | Posten · Gruppe · Rhythmus · Betrag CHF · Pro Monat · Konto · Notiz · Über Cler · Fällig |
+| **Fixkosten** | Posten · Gruppe · Rhythmus · Betrag CHF · Pro Monat · Konto · Notiz · Über Topf · Fällig |
 
 | **Vermögen** | Stichtag · Konto / Anlage · Art · Stand CHF · Eingezahlt CHF · Notiz |
 
@@ -125,7 +125,7 @@ Damit zeigt das Dashboard zusätzlich:
   - **Ein Konto** (Topf) zeigt es wie die Tabelle «Töpfe» im Sheet: **Einnahmen · Fix & Sparen · Variabel · Übrig**.
 - **Kennzahlen aus deinem Sheet**, zum Beispiel Kreditkarte Schulden oder Limite, so wie sie beim Herunterladen berechnet waren.
 - **Fällige Rechnungen** der nächsten 3 Monate, gemäss der Spalte «Fällig» (zum Beispiel `Feb, Mai, Aug, Nov`).
-- **Cler-Topf:** Wie viel muss monatlich einbezahlt werden, und reicht der Topf für die nächsten 12 Monate? Dafür trägst du den aktuellen Cler-Kontostand unter «Einstellungen und Daten» ein.
+- **Rechnungs-Topf:** Für Rechnungen, die über ein eigenes Konto bezahlt werden (Spalte «Über Topf» = ja): Wie viel muss monatlich einbezahlt werden, und reicht der Topf für die nächsten 12 Monate? Dafür trägst du den aktuellen Kontostand unter «Einstellungen und Daten» ein. Die Spalte darf auch einen eigenen Namen haben, wenn er mit «Über» beginnt, z.B. «Über Sparkonto».
 - **Budget variabel pro Topf** (= Konto, z.B. Privat und Gem. Konto). Das Budget liest das Dashboard aus der Tabelle «Budget variabel» (Spalten `Topf · Budget`) im Blatt **Übersicht**. Was ausgegeben wurde, rechnet es für jeden Monat selbst aus den variablen Ausgaben dieses Kontos.
 - **Konto-Filter** «Alle Konten / Gem. Konto / Privat»
 
@@ -163,7 +163,7 @@ Statt oder zusätzlich zum Haushaltsbuch kannst du die **CSV-Exporte deiner Bank
 - **Kategorien** werden aus dem Buchungstext erkannt, zum Beispiel «Coop» → Lebensmittel. Die Regeln kannst du unter «Einstellungen und Daten» anpassen. Dort siehst du auch die häufigsten Texte, die noch keine Kategorie haben.
 - **Umbuchungen** zwischen deinen eigenen Konten (Sparkonto, Kreditkarten-Rechnung) erkennen die Standard-Regeln als «Umbuchung». So zählt nichts doppelt.
 - **Eigene Regeln:** Die Standard-Regeln enthalten bewusst nur allgemeine Begriffe und keine Namen von bestimmten Banken, Karten oder Apps. Deine persönlichen Regeln (z.B. «Name deiner Karte oder App => Umbuchung») trägst du unter **«Einstellungen und Daten»** ein. Sie bleiben nur auf deinem Gerät und kommen nie ins Repository.
-- **Datenschutz:** Von der IBAN werden nur die letzten 4 Ziffern gespeichert, zum Beispiel «Raiffeisen ···1234».
+- **Datenschutz:** Von der IBAN werden nur die letzten 4 Ziffern gespeichert, zum Beispiel «Raiffeisen ···1234». Stehen im Buchungstext eine IBAN oder eine Kartennummer, werden sie beim Einlesen ebenfalls auf die letzten 4 Ziffern gekürzt.
 - **Achtung:** Lade nicht dieselben Ausgaben doppelt, zum Beispiel das Haushaltsbuch **und** den Bank-Export für denselben Zeitraum. Das Dashboard warnt dich in diesem Fall.
 
 Zum Ausprobieren gibt es **erfundene Beispieldaten** im Sheet-Format unter [`beispieldaten/beispiel-finanzen.xlsx`](beispieldaten/beispiel-finanzen.xlsx). Auf der Startseite lädst du sie mit «Beispieldaten ansehen».
@@ -221,7 +221,10 @@ So schaltest du die Seite ein:
 
 ## Für später: Dateien im Projekt
 
+Was als Nächstes kommt, steht im **[Fahrplan](FAHRPLAN.md)**.
+
 ```
+FAHRPLAN.md                 Gemeinsamer Fahrplan, Schritt für Schritt
 index.html                  Die Webseite (mit Netzwerk-Sperre)
 css/style.css               Aussehen (hell/dunkel, iPhone/iPad/PC)
 js/xlsx-reader.js           Liest Excel und CSV direkt im Browser
@@ -251,10 +254,11 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 35` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 45` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
+- dass IBANs und Kartennummern im Buchungstext geschwärzt werden,
 - Fixkosten pro Monat und Fälligkeiten,
 - dass Umbuchungen und die Kreditkarten-Begleichung nicht als Ausgabe zählen,
 - «nicht mitzählen», den ignorierten Planwert Pikett,

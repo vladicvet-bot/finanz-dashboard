@@ -48,7 +48,7 @@
   const STANDARD_EINST = {
     kategorieProzent: 30, minSparquote: 10, grosseAusgabe: 500, umbuchungen: "Umbuchung",
     regeln: window.Analyse.STANDARD_REGELN,
-    clerSaldo: "", clerEinzahlung: "",
+    topfSaldo: "", topfEinzahlung: "",
     ignorierePosten: "Pikett",               // Planwerte, die anderswo tatsächlich erfasst werden
     ruecklagen: "Ferien, Weiterbildung",     // «Sparen & Investieren», das später ausgegeben wird
   };
@@ -80,7 +80,7 @@
     monat: null,           // ausgewählter Monat "JJJJ-MM"
     zeitraum: "12",        // "12" oder "alle"
     katModus: "monat",     // "monat" oder "zeitraum"
-    einst: { ...STANDARD_EINST, ...(speicherLesen(SPEICHER_EINST) || {}) },
+    einst: { ...STANDARD_EINST, ...(window.Sicherung.einstellungenAktualisieren(speicherLesen(SPEICHER_EINST)) || {}) },
   };
   const diagramme = {};
 
@@ -203,7 +203,7 @@
       return g;
     });
   }
-  // Nur Posten, die heute noch laufen (für Kalender, Cler-Topf, Vorschau)
+  // Nur Posten, die heute noch laufen (für Kalender, Rechnungs-Topf, Vorschau)
   const fixAktiv = () => { const h = new Date().toISOString().slice(0, 7); return fixEff().filter(f => !f.gekuendigtAb || f.gekuendigtAb > h); };
   function speichereZuordnung(k, z) {
     if (!Object.values(z).some(v => v !== "" && v != null)) delete fixZuordnung[k]; else fixZuordnung[k] = z;
@@ -1273,7 +1273,7 @@ ${artWahl(k)}</td>
         </div>
         <div class="spur" aria-hidden="true"><div class="fuellung" data-breite="${Math.max(1, f.jahr / maxJ * 100).toFixed(1)}"></div></div>
         <div class="fx-fuss">
-          <span class="detail">${esc(f.gruppe)} · ${RHYTHMUS_KURZ(f.haeufigkeit)} ${Format.chf(f.betrag)}${f.ueberCler ? ' · <em class="marke">Cler</em>' : ""}
+          <span class="detail">${esc(f.gruppe)} · ${RHYTHMUS_KURZ(f.haeufigkeit)} ${Format.chf(f.betrag)}${f.ueberTopf ? ' · <em class="marke">Topf</em>' : ""}
             ${f.haeufigkeit < 12 ? `· <button class="link-knopf fx-faellig-knopf" type="button" data-faellig-auf="${esc(zuordnungSchluessel(f))}" aria-expanded="${offeneFaellig.has(zuordnungSchluessel(f))}">fällig ${f.faellig.length ? f.faellig.map(m => MONAT_NAMEN[m - 1]).join(", ") : "– Monat fehlt"} ✎</button>
               ${f.faellig.join() !== (f.faelligExcel || []).join() ? `<em class="marke">geändert (Excel: ${(f.faelligExcel || []).map(m => MONAT_NAMEN[m - 1]).join(", ") || "leer"})</em>` : ""}` : ""}</span>
           ${f.haeufigkeit < 12 && offeneFaellig.has(zuordnungSchluessel(f)) ? `<div class="fx-monate" role="group" aria-label="Rechnungsmonate für ${esc(f.posten)}">
@@ -1321,7 +1321,7 @@ ${artWahl(k)}</td>
         <span class="fx-k-monat">${Format.monatKurz(k.monat)}</span>
         <span class="fx-k-spur"><span class="fx-k-balken" data-breite="${(k.summe / maxK * 100).toFixed(1)}"></span></span>
         <span class="fx-k-betrag">${k.summe ? Format.chf(k.summe) : "–"}</span>
-        <span class="fx-k-posten">${k.posten.map(p => `${esc(p.posten)}${p.ueberCler ? " (Cler)" : ""}`).join(", ")}</span>
+        <span class="fx-k-posten">${k.posten.map(p => `${esc(p.posten)}${p.ueberTopf ? " (Topf)" : ""}`).join(", ")}</span>
       </li>`).join("");
     for (const el of $("fx-kalender").querySelectorAll("[data-breite]")) el.style.width = `${el.dataset.breite}%`;
     const ohne = posten.filter(f => f.haeufigkeit < 12 && !f.faellig.length);
@@ -1395,12 +1395,12 @@ ${artWahl(k)}</td>
     $("budget-summe").textContent = `Total ${Format.chf(summeI)} von ${Format.chf(summeB)}`;
   }
 
-  // ---------- Fixkosten, Fälligkeiten, Cler-Topf ----------
+  // ---------- Fixkosten, Fälligkeiten, Rechnungs-Topf ----------
 
   function fixkostenKarten() {
     const A = window.Analyse;
     const fk = fixAktiv().filter(f => zustand.kontoFilter === "alle" || f.konto === zustand.kontoFilter);
-    for (const id of ["karte-fix", "karte-faellig", "karte-cler"]) $(id).hidden = !zustand.fixkosten.length;
+    for (const id of ["karte-fix", "karte-faellig", "karte-topf"]) $(id).hidden = !zustand.fixkosten.length;
     if (!zustand.fixkosten.length) return;
 
     // 1) Fixkosten pro Monat nach Gruppe
@@ -1429,29 +1429,29 @@ ${artWahl(k)}</td>
     $("faellig").innerHTML = faellig.map(f => `
       <li>
         <div class="faellig-kopf"><strong>${Format.monat(f.monat)}</strong><span>${f.summe ? Format.chf(f.summe) : "–"}</span></div>
-        ${f.posten.length ? `<ul>${f.posten.map(p => `<li><span>${esc(p.posten)}${p.ueberCler ? ' <em class="marke">Cler</em>' : ""}</span><span>${Format.chf(p.betrag)}</span></li>`).join("")}</ul>`
+        ${f.posten.length ? `<ul>${f.posten.map(p => `<li><span>${esc(p.posten)}${p.ueberTopf ? ' <em class="marke">Topf</em>' : ""}</span><span>${Format.chf(p.betrag)}</span></li>`).join("")}</ul>`
           : '<p class="leer">Keine Jahres-/Quartalsrechnungen fällig.</p>'}
       </li>`).join("");
 
-    // 3) Cler-Topf: Bedarf und Prognose
-    const bedarf = A.clerBedarfProMonat(fixAktiv());
-    const saldo = parseFloat(String(zustand.einst.clerSaldo || (zustand.quelle?.beispiel ? "2400" : "")).replace(/['’\s]/g, "").replace(",", "."));
-    const einzahlungEingabe = parseFloat(String(zustand.einst.clerEinzahlung).replace(/['’\s]/g, "").replace(",", "."));
+    // 3) Rechnungs-Topf: Bedarf und Prognose
+    const bedarf = A.topfBedarfProMonat(fixAktiv());
+    const saldo = parseFloat(String(zustand.einst.topfSaldo || (zustand.quelle?.beispiel ? "2400" : "")).replace(/['’\s]/g, "").replace(",", "."));
+    const einzahlungEingabe = parseFloat(String(zustand.einst.topfEinzahlung).replace(/['’\s]/g, "").replace(",", "."));
     const einzahlung = isFinite(einzahlungEingabe) ? einzahlungEingabe : bedarf;
-    const box = $("cler-inhalt");
-    let html = `<p class="cler-bedarf">Nötige Einzahlung: <strong>${Format.chf(bedarf)}</strong> pro Monat
-      <span>(alle Posten «Über Cler», auf 12 Monate verteilt)</span></p>`;
+    const box = $("topf-inhalt");
+    let html = `<p class="topf-bedarf">Nötige Einzahlung: <strong>${Format.chf(bedarf)}</strong> pro Monat
+      <span>(alle Posten «Über Topf», auf 12 Monate verteilt)</span></p>`;
     if (isFinite(saldo)) {
-      const verlauf = A.clerPrognose(fixAktiv(), saldo, einzahlung, heute, 12);
+      const verlauf = A.topfPrognose(fixAktiv(), saldo, einzahlung, heute, 12);
       const tiefst = verlauf.reduce((min, v) => v.saldo < min.saldo ? v : min, verlauf[0]);
       const ok = tiefst.saldo >= 0;
-      html += `<div class="cler-status ${ok ? "ok" : "knapp"}">${ok ? ICONS.gut : ICONS.kritisch}
-        <div><strong>${ok ? "Der Cler-Topf reicht für die nächsten 12 Monate." : "Achtung: Der Cler-Topf reicht nicht!"}</strong>
+      html += `<div class="topf-status ${ok ? "ok" : "knapp"}">${ok ? ICONS.gut : ICONS.kritisch}
+        <div><strong>${ok ? "Der Rechnungs-Topf reicht für die nächsten 12 Monate." : "Achtung: Der Rechnungs-Topf reicht nicht!"}</strong>
         <span>Tiefster Stand ${Format.chf(tiefst.saldo)} Ende ${Format.monat(tiefst.monat)} · gerechnet mit ${Format.chf(einzahlung)} Einzahlung pro Monat.</span></div></div>
-        <ul class="cler-verlauf">${verlauf.filter(v => v.raus).map(v =>
+        <ul class="topf-verlauf">${verlauf.filter(v => v.raus).map(v =>
           `<li><span>${Format.monatKurz(v.monat)}</span><span>−${Format.chf(v.raus)}</span><span class="${v.saldo < 0 ? "hoch" : ""}">${Format.chf(v.saldo)}</span></li>`).join("")}</ul>`;
     } else {
-      html += `<p class="hinweis">Trag unter «Einstellungen und Daten» den aktuellen Kontostand des Cler-Kontos ein. Dann rechnet das Dashboard aus, ob der Topf für die nächsten 12 Monate reicht.</p>`;
+      html += `<p class="hinweis">Trag unter «Einstellungen und Daten» den aktuellen Kontostand des Kontos für den Rechnungs-Topf ein. Dann rechnet das Dashboard aus, ob der Topf für die nächsten 12 Monate reicht.</p>`;
     }
     box.innerHTML = html;
   }
@@ -1656,10 +1656,10 @@ ${artWahl(k)}</td>
     $("e-umb").value = zustand.einst.umbuchungen;
     $("e-ignorieren").value = zustand.einst.ignorierePosten ?? "";
     $("e-ruecklagen").value = zustand.einst.ruecklagen ?? "";
-    $("e-cler-saldo").value = zustand.einst.clerSaldo ?? "";
-    $("e-cler-ein").value = zustand.einst.clerEinzahlung ?? "";
-    $("e-cler-ein").placeholder = zustand.fixkosten.length
-      ? Format.betrag(window.Analyse.clerBedarfProMonat(fixAktiv())) : "";
+    $("e-topf-saldo").value = zustand.einst.topfSaldo ?? "";
+    $("e-topf-ein").value = zustand.einst.topfEinzahlung ?? "";
+    $("e-topf-ein").placeholder = zustand.fixkosten.length
+      ? Format.betrag(window.Analyse.topfBedarfProMonat(fixAktiv())) : "";
     if (document.activeElement !== $("e-regeln")) $("e-regeln").value = zustand.einst.regeln;
   }
 
@@ -1710,8 +1710,8 @@ ${artWahl(k)}</td>
       regeln: $("e-regeln").value,
       ignorierePosten: $("e-ignorieren").value.trim(),
       ruecklagen: $("e-ruecklagen").value.trim(),
-      clerSaldo: $("e-cler-saldo").value.trim(),
-      clerEinzahlung: $("e-cler-ein").value.trim(),
+      topfSaldo: $("e-topf-saldo").value.trim(),
+      topfEinzahlung: $("e-topf-ein").value.trim(),
     };
     speicherSchreiben(SPEICHER_EINST, zustand.einst);
     setzeBuchungen(zustand.buchungen, false); // neu rechnen
@@ -1941,7 +1941,7 @@ ${artWahl(k)}</td>
   $("details").addEventListener("toggle", () => { if ($("details").open && zustand.daten) zeichneDiagramme(); });
 
   $("suche").addEventListener("input", buchungsTabelle);
-  for (const id of ["e-kat", "e-spar", "e-gross", "e-umb", "e-regeln", "e-ignorieren", "e-ruecklagen", "e-cler-saldo", "e-cler-ein"]) $(id).addEventListener("change", einstellungAendern);
+  for (const id of ["e-kat", "e-spar", "e-gross", "e-umb", "e-regeln", "e-ignorieren", "e-ruecklagen", "e-topf-saldo", "e-topf-ein"]) $(id).addEventListener("change", einstellungAendern);
 
   $("loeschen").addEventListener("click", () => {
     if (!confirm("Gespeicherte Finanzdaten von diesem Gerät löschen – auch die hier erfassten Vermögenswerte und Pikett?\n\nTipp: vorher «Für Excel kopieren» nutzen. Deine Excel-Datei selbst bleibt unverändert.")) return;

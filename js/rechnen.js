@@ -92,7 +92,18 @@
   function text(wert) {
     if (wert == null) return "";
     if (typeof wert === "object" && wert.datum) return wert.datum;
-    return String(wert).trim().replace(/\s+/g, " ");
+    return schwaerzen(String(wert).trim().replace(/\s+/g, " "));
+  }
+
+  // Datenschutz: IBANs und Kartennummern in Texten aus Auszügen nie vollständig
+  // speichern – nur die letzten 4 Ziffern bleiben («···1234»).
+  const MUSTER_IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?\d{1,4})?\b/g;
+  const MUSTER_KARTE = /\b\d(?:[ -]?\d){12,18}\b/g;
+  function schwaerzen(t) {
+    const letzte4 = m => "···" + m.replace(/[^0-9A-Z]/g, "").slice(-4);
+    return String(t ?? "")
+      .replace(MUSTER_IBAN, m => (m.replace(/\D/g, "").length >= 10 ? letzte4(m) : m))
+      .replace(MUSTER_KARTE, letzte4);
   }
 
   // IBAN nie vollständig speichern: nur die letzten 4 Ziffern
@@ -462,7 +473,7 @@
     gruppe: ["gruppe"],
     rhythmus: ["rhythmus", "intervall", "turnus", "häufigkeit", "zahlungsrhythmus"],
     promonat: ["promonat"],
-    uebercler: ["übercler", "uebercler"],
+    uebertopf: ["übertopf", "uebertopf", "überrechnungstopf"],   // und jede andere Spalte, die mit «Über» beginnt (siehe findeKopf)
     faellig: ["fällig", "faellig", "fälligkeit"],
     topf: ["topf"],
     budget: ["budget"],
@@ -475,6 +486,11 @@
       for (const [key, varianten] of Object.entries(SHEET_SPALTEN)) {
         const idx = namen.findIndex(n => varianten.includes(n));
         if (idx >= 0) s[key] = idx;
+      }
+      // «Über …»-Spalte mit eigenem Kontonamen (z.B. «Über Sparkonto») = Rechnungs-Topf
+      if (s.uebertopf === undefined) {
+        const idx = namen.findIndex(n => /^(über|ueber)./.test(n));
+        if (idx >= 0) s.uebertopf = idx;
       }
       if (pflicht.every(k => s[k] !== undefined)) return { zeile: i, s };
     }
@@ -576,7 +592,7 @@
         // Export statt Werten auch Formeln enthalten kann.
         proMonat: Math.round(betrag * haeufigkeit / 12 * 100) / 100,
         konto: (s.konto !== undefined && text(z[s.konto])) || "Ohne Konto",
-        ueberCler: s.uebercler !== undefined ? istJa(z[s.uebercler]) : false,
+        ueberTopf: s.uebertopf !== undefined ? istJa(z[s.uebertopf]) : false,
         faellig: leseFaellig(s.faellig !== undefined ? z[s.faellig] : "", haeufigkeit),
       });
     }
@@ -954,7 +970,7 @@
         monat: m,
         posten: posten.sort((a, b) => b.betrag - a.betrag),
         summe: posten.reduce((s, f) => s + f.betrag, 0),
-        summeCler: posten.filter(f => f.ueberCler).reduce((s, f) => s + f.betrag, 0),
+        summeTopf: posten.filter(f => f.ueberTopf).reduce((s, f) => s + f.betrag, 0),
         monatlichSumme: monatlich.reduce((s, f) => s + f.betrag, 0),
       });
       m = naechsterMonat(m);
@@ -962,21 +978,21 @@
     return r;
   }
 
-  // Monatliche Einzahlung, die der Cler-Topf braucht (alle Posten «Über Cler», geglättet)
-  function clerBedarfProMonat(fixkosten) {
-    return fixkosten.filter(f => f.ueberCler && fixArt(f.gruppe) === "ausgabe")
+  // Monatliche Einzahlung, die der Rechnungs-Topf braucht (alle Posten «Über Topf», geglättet)
+  function topfBedarfProMonat(fixkosten) {
+    return fixkosten.filter(f => f.ueberTopf && fixArt(f.gruppe) === "ausgabe")
       .reduce((s, f) => s + f.proMonat, 0);
   }
 
-  // Simulation: reicht der Cler-Topf die nächsten 12 Monate?
-  function clerPrognose(fixkosten, startSaldo, einzahlung, abMonat, anzahl = 12) {
+  // Simulation: reicht der Rechnungs-Topf die nächsten 12 Monate?
+  function topfPrognose(fixkosten, startSaldo, einzahlung, abMonat, anzahl = 12) {
     let saldo = startSaldo;
     let m = abMonat;
     const verlauf = [];
     for (let i = 0; i < anzahl; i++) {
       const mo = +m.slice(5, 7);
       const raus = fixkosten
-        .filter(f => f.ueberCler && fixArt(f.gruppe) === "ausgabe" && f.faellig.includes(mo))
+        .filter(f => f.ueberTopf && fixArt(f.gruppe) === "ausgabe" && f.faellig.includes(mo))
         .reduce((s, f) => s + f.betrag, 0);
       saldo = saldo + einzahlung - raus;
       verlauf.push({ monat: m, raus, saldo });
@@ -988,10 +1004,10 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, ausArbeitsmappe, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, ausArbeitsmappe, schwaerzen, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
-    nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, clerBedarfProMonat, clerPrognose, monatVon, naechsterMonat,
+    nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,
     STANDARD_REGELN,
     _test: { zuDatum, zuBetrag, normName },
     zuDatum, zuBetrag,

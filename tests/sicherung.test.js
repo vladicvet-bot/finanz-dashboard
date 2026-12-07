@@ -135,3 +135,17 @@ describe("Wiederherstellen (zusammenführen)", () => {
     assert.equal(werte.vermoegenLokal.konten.length, 1);
   });
 });
+
+describe("Einstellungen aus älteren Versionen", () => {
+  test("alter Name für Kontostand und Einzahlung des Rechnungs-Topfs wird übernommen", () => {
+    gleich(S.einstellungenAktualisieren({ minSparquote: 12, altSaldo: "2400", altEinzahlung: "300" }),
+      { minSparquote: 12, topfSaldo: "2400", topfEinzahlung: "300" });
+  });
+  test("neuer Name gewinnt, wenn beide vorhanden sind", () => {
+    gleich(S.einstellungenAktualisieren({ topfSaldo: "100", altSaldo: "2400" }), { topfSaldo: "100" });
+  });
+  test("ältere Sicherung wird mit neuem Namen wiederhergestellt", () => {
+    const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { einstellungen: { altSaldo: "500" } } }));
+    gleich(s.inhalt.einstellungen, { topfSaldo: "500" });
+  });
+});

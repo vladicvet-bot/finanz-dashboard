@@ -99,10 +99,26 @@
     return { app: APP, typ: TYP, version: obj.version, erstellt: typeof obj.erstellt === "string" ? obj.erstellt : "", inhalt };
   }
 
+  // Ältere Versionen speicherten Kontostand und Einzahlung des Rechnungs-Topfs
+  // unter anderen Namen (…Saldo, …Einzahlung). Diese werden übernommen.
+  function einstellungenAktualisieren(e) {
+    if (!istObjekt(e)) return e;
+    const r = { ...e };
+    for (const [neu, endung] of [["topfSaldo", /Saldo$/], ["topfEinzahlung", /Einzahlung$/]]) {
+      for (const k of Object.keys(r)) {
+        if (k === neu || !endung.test(k)) continue;
+        if (r[neu] == null || r[neu] === "") r[neu] = r[k];
+        delete r[k];
+      }
+    }
+    return r;
+  }
+
   function einstellungenPruefen(e) {
+    e = einstellungenAktualisieren(e);
     const r = {};
     for (const k of ["kategorieProzent", "minSparquote", "grosseAusgabe"]) if (istZahl(e[k])) r[k] = e[k];
-    for (const k of ["umbuchungen", "regeln", "clerSaldo", "clerEinzahlung", "ignorierePosten", "ruecklagen"]) {
+    for (const k of ["umbuchungen", "regeln", "topfSaldo", "topfEinzahlung", "ignorierePosten", "ruecklagen"]) {
       if (typeof e[k] === "string") r[k] = kurz(e[k], 20000);
     }
     return r;
@@ -183,5 +199,5 @@
     return { werte: r, zusammenfassung: z };
   }
 
-  window.Sicherung = { SCHLUESSEL, erstellen, dateiname, lesen, pruefen, zusammenfuehren, SicherungsFehler };
+  window.Sicherung = { SCHLUESSEL, einstellungenAktualisieren, erstellen, dateiname, lesen, pruefen, zusammenfuehren, SicherungsFehler };
 })();

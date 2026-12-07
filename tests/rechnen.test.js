@@ -73,7 +73,7 @@ function beispielMappe() {
     {
       name: "Fixkosten",
       zeilen: [
-        ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Pro Monat", "Konto", "Notiz", "Über Cler", "Fällig"],
+        ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Pro Monat", "Konto", "Notiz", "Über Topf", "Fällig"],
         ["Miete", "Wohnen", "monatlich", 1500, "=FORMEL", "Gem. Konto", "", false, ""],
         ["Hausrat", "Versicherungen", "jährlich", 240, 999, "Gem. Konto", "", "ja", "Apr"],
       ],
@@ -398,4 +398,53 @@ describe("Vermögen", () => {
     gleich(V.monate, ["2026-10", "2026-11"]);
     rappen(V.proMonat["2026-11"].veraenderung, 100);
   });
+});
+
+// =====================================================================
+describe("Datenschutz beim Einlesen: IBAN und Kartennummern", () => {
+  // Erfundene Nummern (keine echten Konten oder Karten)
+  test("IBAN im Buchungstext: nur die letzten 4 Ziffern bleiben", () => {
+    assert.equal(A.schwaerzen("Überweisung an CH00 0000 0000 0000 1234 5"), "Überweisung an ···2345");
+    assert.equal(A.schwaerzen("Gutschrift von CH0000000000000009876"), "Gutschrift von ···9876");
+    assert.equal(A.schwaerzen("CH00 0000 0000 0000 1234 5 MUSTER AG"), "···2345 MUSTER AG", "Firmenname bleibt");
+  });
+
+  test("Kartennummer im Buchungstext: nur die letzten 4 Ziffern bleiben", () => {
+    assert.equal(A.schwaerzen("Karte 4000 0000 0000 0042 Einkauf"), "Karte ···0042 Einkauf");
+    assert.equal(A.schwaerzen("Karte 4000-0000-0000-0042"), "Karte ···0042");
+  });
+
+  test("Beträge, Daten und kurze Nummern bleiben unverändert", () => {
+    for (const t of ["Supermarkt 24.10.2026 CHF 1'234.50", "Rechnung Nr. 123456", "Kundennummer 98765432", "Gebühr 12.00"]) {
+      assert.equal(A.schwaerzen(t), t);
+    }
+  });
+
+  test("beim Einlesen eines Bank-Auszugs wird geschwärzt", () => {
+    const r = A.buchungenAusTabelle([
+      ["Booked At", "Text", "Credit/Debit Amount", "Balance", "IBAN"],
+      ["2026-10-02", "Zahlung an CH00 0000 0000 0000 5555 1", -50, 950, "CH00 0000 0000 0000 7777 7"],
+    ]);
+    assert.equal(r.buchungen[0].beschreibung, "Zahlung an ···5551");
+    assert.ok(!JSON.stringify(r).includes("0000 0000"), "keine vollständige IBAN gespeichert");
+    assert.match(r.konto, /···7777$/);
+  });
+});
+
+describe("Rechnungs-Topf: Spalte «Über …»", () => {
+  const mappe = kopf => [{
+    name: "Fixkosten",
+    zeilen: [
+      ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Konto", kopf],
+      ["Hausrat", "Versicherungen", "jährlich", 240, "Gem. Konto", "ja"],
+      ["Handy", "Telefon", "monatlich", 30, "Privat", ""],
+    ],
+  }];
+  for (const kopf of ["Über Topf", "Über Sparkonto", "Ueber Rechnungskonto"]) {
+    test(`Spalte «${kopf}» wird erkannt`, () => {
+      const f = A.ausArbeitsmappe(mappe(kopf)).fixkosten;
+      assert.equal(f.find(x => x.posten === "Hausrat").ueberTopf, true);
+      assert.equal(f.find(x => x.posten === "Handy").ueberTopf, false);
+    });
+  }
 });
