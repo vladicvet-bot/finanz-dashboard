@@ -41,6 +41,9 @@
   // ---------- Speicher ----------
 
   const SPEICHER_DATEN = "finanzDashboard.daten.v1";
+  // Vermögen und Pikett werden am 27. erfasst (nach Lohn und Daueraufträgen).
+  // Gilt seit 25.11.2026; ältere Erfassungen (z.B. vom 30. oder Monatsende) bleiben unverändert.
+  const STICHTAG_TAG = 27;
   const SPEICHER_EINST = "finanzDashboard.einstellungen.v1";
   const STANDARD_EINST = {
     kategorieProzent: 30, minSparquote: 10, grosseAusgabe: 500, umbuchungen: "Umbuchung",
@@ -793,7 +796,7 @@
     $("v-total").textContent = Format.chf(vm.total);
     $("v-delta").innerHTML = vor ? deltaText(vm) : "";
     $("v-teile").textContent = vm.kinder ? `ohne Kinder ${Format.chf(vm.ohneKinder)} · davon Kinder ${Format.chf(vm.kinder)}` : "";
-    $("v-stichtag").textContent = `Stichtag ${Format.datum(vm.stichtag || `${m}-30`)}`;
+    $("v-stichtag").textContent = `Stichtag ${Format.datum(vm.stichtag || `${m}-${STICHTAG_TAG}`)}`;
     $("v-uebernommen").hidden = !vm.uebernommen;
     $("v-uebernommen").textContent = vm.uebernommen
       ? `${vm.uebernommen} ${vm.uebernommen === 1 ? "Konto ist" : "Konten sind"} an diesem Stichtag nicht erfasst – fürs Total wird der letzte bekannte Stand verwendet (in der Tabelle markiert).` : "";
@@ -936,15 +939,13 @@ ${artWahl(k)}</td>
     $("v-pikett").innerHTML = liste.map(p => `<li><span>${Format.monat(p.datum.slice(0, 7))} · ${p.anzahl ?? "?"} ${p.anzahl === 1 ? "Dienst" : "Dienste"}${p.aufKK ? " · auf KK überwiesen" : " · noch nicht auf KK"}</span><span>${Format.chf(p.betrag)}</span></li>`).join("");
   }
 
-  // ---------- Erfassung vom 30. ----------
+  // ---------- Erfassung vom 27. ----------
 
   const ISO = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  // Stichtag: der 30. des laufenden Monats (im Februar der letzte Tag)
-  const STICHTAG_TAG = 30;
+  // Stichtag: der 27. des laufenden Monats (STICHTAG_TAG, oben definiert)
   const stichtagMonat = () => {
     const h = new Date();
-    const letzter = new Date(h.getFullYear(), h.getMonth() + 1, 0).getDate();
-    return ISO(new Date(h.getFullYear(), h.getMonth(), Math.min(STICHTAG_TAG, letzter)));
+    return ISO(new Date(h.getFullYear(), h.getMonth(), STICHTAG_TAG));
   };
 
   // Kontenliste fürs Formular: alle bekannten Konten (aus Sheet + lokal + selbst hinzugefügt), nach Art sortiert

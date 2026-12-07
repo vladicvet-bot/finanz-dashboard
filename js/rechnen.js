@@ -161,7 +161,7 @@
   // Standard-Regeln: "Stichwort, Stichwort => Kategorie". Die erste passende Zeile gewinnt.
   const STANDARD_REGELN = [
     "# Umbuchungen zuerst (zählen nicht als Einnahme/Ausgabe)",
-    "übertrag, kontoübertrag, sparkonto, säule 3a, vorsorgekonto, revolut, kreditkarte, viseca, cembra, migros bank => Umbuchung",
+    "übertrag, kontoübertrag, sparkonto, säule 3a, vorsorgekonto, kreditkarte, kartenabrechnung => Umbuchung",
     "lohn, gehalt, salär, salaire => Lohn",
     "miete, mietzins, nebenkosten => Wohnen",
     "css, helsana, swica, sanitas, concordia, visana, assura, groupe mutuel, kpt, atupri, sympany, krankenkasse => Krankenkasse",
@@ -169,7 +169,7 @@
     "swisscom, sunrise, salt mobile, yallo, wingo, init7 => Telefon & Internet",
     "netflix, spotify, apple.com, disney, youtube => Abos",
     "steueramt, steuerverwaltung, gemeindesteuer, staatssteuer => Steuern",
-    "migros, coop, denner, aldi, lidl, volg, landi, bäckerei => Lebensmittel",
+    "supermarkt, coop, denner, aldi, lidl, volg, landi, bäckerei => Lebensmittel",
     "restaurant, mcdonald, burger king, starbucks, pizzeria, take away => Restaurant",
     "sbb, zvv, bls, postauto, mobility, tankstelle, shell, avia, socar, migrol, parking, parkhaus => Mobilität",
     "apotheke, amavita, sun store, zahnarzt, arzt, physio, spital => Gesundheit",

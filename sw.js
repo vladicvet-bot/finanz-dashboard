@@ -7,7 +7,7 @@
  * Nach Änderungen am Code: VERSION erhöhen, damit Geräte die neue
  * Version laden.
  */
-const VERSION = "finanz-dashboard-v22";
+const VERSION = "finanz-dashboard-v23";
 const DATEIEN = [
   "./",
   "index.html",
