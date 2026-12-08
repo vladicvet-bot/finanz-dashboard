@@ -2113,22 +2113,38 @@ ${artWahl(k)}</td>
     const alt = {};
     for (const [name, key] of Object.entries(S.SCHLUESSEL)) alt[name] = speicherLesen(key);
     const { werte, zusammenfassung: z } = S.zusammenfuehren(alt, sicherung);
-    const teile = [];
-    if (z.einstellungen) teile.push("Einstellungen und Regeln");
-    const anz = (n, eins, mehr) => `${n} ${n === 1 ? eins : mehr}`;
-    if (z.fixkosten) teile.push(anz(z.fixkosten, "angepasster Fixkosten-Posten", "angepasste Fixkosten-Posten"));
-    if (z.markierungen) teile.push(anz(z.markierungen, "Markierung (Prüfen/Kündigen)", "Markierungen (Prüfen/Kündigen)"));
-    if (z.artKonten) teile.push(`Art bei ${anz(z.artKonten, "Vermögenskonto", "Vermögenskonten")}`);
-    if (z.vermoegen) teile.push(anz(z.vermoegen, "Vermögensstand", "Vermögensstände"));
-    if (z.pikett) teile.push(anz(z.pikett, "Pikett-Eintrag", "Pikett-Einträge"));
     const vom = sicherung.erstellt ? ` vom ${Format.datum(sicherung.erstellt.slice(0, 10))}` : "";
-    if (!confirm(`Sicherung${vom} wiederherstellen?\n\n${teile.length ? "• " + teile.join("\n• ") : "Nichts Neues."}`
+    const anz = (n, eins, mehr) => `${n} ${n === 1 ? eins : mehr}`;
+    const liste = x => {
+      const t = [];
+      if (x.einstellungen) t.push("Einstellungen und Regeln");
+      if (x.fixkosten) t.push(anz(x.fixkosten, "angepasster Fixkosten-Posten", "angepasste Fixkosten-Posten"));
+      if (x.markierungen) t.push(anz(x.markierungen, "Markierung (Prüfen/Kündigen)", "Markierungen (Prüfen/Kündigen)"));
+      if (x.artKonten) t.push(`Art bei ${anz(x.artKonten, "Vermögenskonto", "Vermögenskonten")}`);
+      if (x.vermoegen) t.push(anz(x.vermoegen, "Vermögensstand", "Vermögensstände"));
+      if (x.pikett) t.push(anz(x.pikett, "Pikett-Eintrag", "Pikett-Einträge"));
+      return t;
+    };
+    const total = S.inhaltZaehlen(sicherung.inhalt);
+    const excelHinweis = "Die Buchungen aus deiner Excel-Datei sind nie in der Sicherung – die öffnest du auf jedem Gerät mit «Datei öffnen».";
+    if (total.leer) {
+      alert(`Diese Sicherung${vom} enthält keine Anpassungen.\n\n`
+        + "Wahrscheinlich wurde sie in einem Browser erstellt, in dem noch nichts angepasst war. "
+        + "Safari, Chrome und die App auf dem Home-Bildschirm haben je einen eigenen Speicher. "
+        + "Erstelle die Sicherung dort, wo du Kündigungen, Namen oder Vermögensstände erfasst hast.\n\n" + excelHinweis);
+      return;
+    }
+    const inDatei = liste(total);
+    const neuHier = liste({ ...z, einstellungen: z.einstellungen && total.einstellungen });
+    if (!confirm(`Sicherung${vom} wiederherstellen?\n\nDie Sicherung enthält:\n• ${inDatei.join("\n• ")}`
       + `\n\nGleiche Einstellungen und Posten werden durch die Sicherung ersetzt. Bereits erfasste Vermögensstände bleiben unverändert`
-      + `${z.uebersprungen ? ` (${z.uebersprungen} schon vorhanden)` : ""}.`)) return;
+      + `${z.uebersprungen ? ` (${z.uebersprungen} schon vorhanden)` : ""}.`
+      + `${neuHier.length ? "" : "\n\nAuf diesem Gerät ist bereits alles vorhanden."}`
+      + `\n\n${excelHinweis}`)) return;
     for (const [name, wert] of Object.entries(werte)) {
       if (!speicherSchreiben(S.SCHLUESSEL[name], wert)) { melde("✗ Speichern fehlgeschlagen (Speicher voll oder gesperrt).", true); return; }
     }
-    try { sessionStorage.setItem("finanzDashboard.meldung", `✓ Sicherung${vom} wiederhergestellt.`); } catch { /* egal */ }
+    try { sessionStorage.setItem("finanzDashboard.meldung", `✓ Sicherung${vom} wiederhergestellt. ${zustand.buchungen && zustand.buchungen.length ? "" : "Öffne jetzt deine Excel-Datei mit «Datei öffnen» – die Buchungen sind nicht in der Sicherung."}`); } catch { /* egal */ }
     location.reload();   // alles mit den wiederhergestellten Werten neu aufbauen
   });
   try {

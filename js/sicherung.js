@@ -199,5 +199,21 @@
     return { werte: r, zusammenfassung: z };
   }
 
-  window.Sicherung = { SCHLUESSEL, einstellungenAktualisieren, erstellen, dateiname, lesen, pruefen, zusammenfuehren, SicherungsFehler };
+  // Was steht insgesamt in der Sicherung? (für die Rückfrage vor dem Wiederherstellen)
+  function inhaltZaehlen(inhalt) {
+    const n = x => (istObjekt(x) ? Object.keys(x).length : 0);
+    const v = istObjekt(inhalt.vermoegenLokal) ? inhalt.vermoegenLokal : {};
+    const z = {
+      einstellungen: n(inhalt.einstellungen),
+      fixkosten: n(inhalt.fixZuordnung),
+      markierungen: n(inhalt.fixMarken),
+      artKonten: n(inhalt.vmArt),
+      vermoegen: Array.isArray(v.eintraege) ? v.eintraege.length : 0,
+      pikett: Array.isArray(v.pikett) ? v.pikett.length : 0,
+    };
+    z.leer = Object.values(z).every(x => x === 0);
+    return z;
+  }
+
+  window.Sicherung = { SCHLUESSEL, inhaltZaehlen, einstellungenAktualisieren, erstellen, dateiname, lesen, pruefen, zusammenfuehren, SicherungsFehler };
 })();

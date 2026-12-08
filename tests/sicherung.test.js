@@ -149,3 +149,15 @@ describe("Einstellungen aus älteren Versionen", () => {
     gleich(s.inhalt.einstellungen, { topfSaldo: "500" });
   });
 });
+
+describe("Inhalt der Sicherung zählen", () => {
+  test("zählt alle Anpassungen", () => {
+    const s = S.pruefen(S.erstellen(lies(speicher())));
+    const z = S.inhaltZaehlen(s.inhalt);
+    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, leer: false });
+  });
+  test("Sicherung nur mit Verlauf-Filter gilt als leer", () => {
+    const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { vmVerlauf: { zr: "alle", ab: "auto" }, vermoegenLokal: { eintraege: [], pikett: [] } } }));
+    assert.equal(S.inhaltZaehlen(s.inhalt).leer, true);
+  });
+});
