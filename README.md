@@ -61,7 +61,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 27 vom 07.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 28 vom 08.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -83,6 +83,8 @@ Deine Anpassungen sind nur im Browser des jeweiligen Geräts gespeichert. Safari
 - die in der App erfassten Vermögensstände und Pikett
 
 **Nicht drin** sind die Daten aus deiner Excel-Datei. Die lädst du auf jedem Gerät wie gewohnt.
+
+**Wichtig: Jeder Browser hat einen eigenen Speicher.** Safari, Chrome und die App auf dem Home-Bildschirm sehen nicht die gleichen Daten, auch auf demselben Gerät. Erstelle die Sicherung dort, wo du deine Anpassungen gemacht hast. Ist eine Sicherung leer, sagt dir die App das beim Wiederherstellen.
 
 **Beim Wiederherstellen:**
 - Einstellungen und angepasste Posten aus der Sicherung ersetzen die gleichen auf dem Gerät. Alles andere bleibt.
@@ -254,7 +256,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 45` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 47` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),

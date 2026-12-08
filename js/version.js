@@ -11,6 +11,13 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 28, datum: "2026-12-08", neu: [
+        "Wiederherstellen: Die Rückfrage zeigt jetzt, was alles in der Sicherung steht.",
+        "Enthält eine Sicherung keine Anpassungen, erklärt die App den Grund (Safari, Chrome und Home-Bildschirm haben je einen eigenen Speicher).",
+        "Hinweis: Die Excel-Daten sind nie in der Sicherung – nach dem Wiederherstellen die Excel-Datei öffnen.",
+      ],
+    },
+    {
       nummer: 27, datum: "2026-12-07", neu: [
         "Mehr Datenschutz: Steht im Buchungstext eines Auszugs eine IBAN oder Kartennummer, bleiben nur die letzten 4 Ziffern.",
         "Der Topf für Rechnungen heisst neu neutral «Rechnungs-Topf». Deine Spalte im Sheet und dein eingetragener Kontostand funktionieren weiter.",
