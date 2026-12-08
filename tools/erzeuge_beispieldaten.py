@@ -34,7 +34,7 @@ def tag(jahr, monat, t):
 
 
 # ---------------- Fixkosten ----------------
-# Posten, Gruppe, Rhythmus, Betrag (pro Rechnung), Konto, Über Cler, Fällig
+# Posten, Gruppe, Rhythmus, Betrag (pro Rechnung), Konto, Über Topf, Fällig
 FIXKOSTEN = [
     ("Lohn netto", "Einnahme", "monatlich", 6400.00, "Privat", False, ""),
     ("13. Monatslohn", "Einnahme", "jährlich", 6400.00, "Privat", False, "Dez"),
@@ -171,12 +171,12 @@ for r in ausgaben:
     ws.cell(ws.max_row, 4).number_format = "#,##0.00"
 
 ws = wb.create_sheet("Fixkosten")
-kopf(ws, ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Pro Monat", "Konto", "Notiz", "Über Cler", "Fällig"],
+kopf(ws, ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Pro Monat", "Konto", "Notiz", "Über Topf", "Fällig"],
      (28, 26, 16, 12, 12, 12, 14, 10, 20))
-for posten, gruppe, rhythmus, b, konto, cler, faellig in FIXKOSTEN:
+for posten, gruppe, rhythmus, b, konto, topf, faellig in FIXKOSTEN:
     zeile = ws.max_row + 1
     # «Pro Monat» als Formel – so testen wir, dass das Dashboard selbst rechnet
-    ws.append([posten, gruppe, rhythmus, b, f"=ROUND(D{zeile}/{TEILER[rhythmus]},2)", konto, "", cler, faellig])
+    ws.append([posten, gruppe, rhythmus, b, f"=ROUND(D{zeile}/{TEILER[rhythmus]},2)", konto, "", topf, faellig])
     ws.cell(ws.max_row, 4).number_format = "#,##0.00"
     ws.cell(ws.max_row, 5).number_format = "#,##0.00"
 

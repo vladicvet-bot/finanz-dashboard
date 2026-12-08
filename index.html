@@ -223,12 +223,12 @@
               <section class="detail-block" id="karte-faellig" hidden>
                 <div class="karte-kopf"><h3>Fällige Rechnungen</h3><span class="karte-zusatz">nächste 3 Monate</span></div>
                 <ul class="faellig" id="faellig"></ul>
-                <p class="hinweis">Ohne monatliche Fixkosten. «Cler» = wird über den Cler-Topf bezahlt. <span id="faellig-unbekannt"></span></p>
+                <p class="hinweis">Ohne monatliche Fixkosten. «Topf» = wird über den Rechnungs-Topf bezahlt. <span id="faellig-unbekannt"></span></p>
               </section>
 
-              <section class="detail-block" id="karte-cler" hidden>
-                <div class="karte-kopf"><h3>Cler-Topf</h3><span class="karte-zusatz">Rücklagen für Rechnungen</span></div>
-                <div id="cler-inhalt"></div>
+              <section class="detail-block" id="karte-topf" hidden>
+                <div class="karte-kopf"><h3>Rechnungs-Topf</h3><span class="karte-zusatz">Rücklagen für Rechnungen</span></div>
+                <div id="topf-inhalt"></div>
               </section>
 
               <section class="detail-block" id="karte-sheet" hidden>
@@ -293,12 +293,12 @@
               </div>
             </div>
             <div class="einst-block">
-              <h3>Cler-Topf</h3>
+              <h3>Rechnungs-Topf</h3>
               <div class="einst-raster">
-                <label>Aktueller Kontostand Cler
-                  <span class="eingabe">CHF <input type="number" id="e-cler-saldo" step="0.05" inputmode="decimal"></span></label>
+                <label>Aktueller Kontostand Rechnungs-Topf
+                  <span class="eingabe">CHF <input type="number" id="e-topf-saldo" step="0.05" inputmode="decimal"></span></label>
                 <label>Einzahlung pro Monat
-                  <span class="eingabe">CHF <input type="number" id="e-cler-ein" step="0.05" inputmode="decimal"></span>
+                  <span class="eingabe">CHF <input type="number" id="e-topf-ein" step="0.05" inputmode="decimal"></span>
                   <span class="klein-hinweis">Leer lassen = nötiger Betrag aus den Fixkosten.</span></label>
               </div>
             </div>
