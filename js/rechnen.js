@@ -21,6 +21,7 @@
     zahlungsmittel: ["zahlungsmittel", "zahlungsart"],
     saldo: ["saldo", "kontostand", "balance"],
     konto: ["iban", "kontonummer", "konto"],
+    valuta: ["valutadate", "valuta", "valutadatum", "wertstellung", "valuedate"],
   };
 
   function normName(x) {
@@ -147,6 +148,7 @@
         einnahme: ein,
         ausgabe: aus,
         saldo: s.saldo !== undefined ? zuBetrag(z[s.saldo]) : null,
+        valuta: istBank && s.valuta !== undefined ? zuDatum(z[s.valuta]) : null,
       });
     }
     if (!buchungen.length) throw new Error("KEINE_BUCHUNGEN");
@@ -154,6 +156,8 @@
     // Banken liefern oft die neueste Buchung zuerst -> umdrehen,
     // damit der Saldo der letzten Buchung eines Tages stimmt.
     if (buchungen[0].datum > buchungen[buchungen.length - 1].datum) buchungen.reverse();
+    if (istBank) buchungen = buchungen.flatMap(bankDetails);
+    else buchungen.forEach(b => { delete b.valuta; });
 
     const konto = istBank ? kontoName(bank, iban) : "Haushaltsbuch";
     buchungen.forEach((b, i) => { b.konto = konto; b.nr = i; });
@@ -165,6 +169,48 @@
       buchungen, uebersprungen, fehlendeSpalten: fehlend,
       konto, istBank, von: daten[0], bis: daten[daten.length - 1],
     };
+  }
+
+  // ---------- Details aus dem Text von Bank-Buchungen (Raiffeisen-Format) ----------
+
+  // «… 30.11.2026, 18:45, Debitkarte …» -> Kaufdatum
+  const MUSTER_KAUFDATUM = /\b(\d{2})\.(\d{2})\.(\d{4}),\s*\d{1,2}:\d{2},/;
+  // «inkl. Rundungsbetrag von CHF 0.35 zugunsten Sparkonto»
+  const MUSTER_RUNDUNG = /inkl\.?\s*Rundungsbetrag\s+von\s+CHF\s*([\d'’.,]+)\s+zugunsten\s+([^,;]+?)\s*(?:[,;]|$)/i;
+
+  /*
+   * Eine Bank-Buchung genauer auswerten:
+   * - Datum: Kaufdatum aus dem Text, sonst Valuta, sonst Buchungsdatum.
+   *   Wird das Datum verschoben, gilt der Saldo der Zeile nicht für dieses Datum (-> null).
+   * - Aufrundung: Ausgabe = Betrag minus Rundungsbetrag; der Rundungsbetrag wird
+   *   eine eigene Buchung «Sparen» (Umbuchung, keine Ausgabe).
+   * Liefert eine Liste (1 oder 2 Buchungen).
+   */
+  function bankDetails(b) {
+    const gebucht = b.datum;
+    const kauf = String(b.beschreibung || "").match(MUSTER_KAUFDATUM);
+    const kaufDatum = kauf ? `${kauf[3]}-${kauf[2]}-${kauf[1]}` : null;
+    const tageVorher = kaufDatum ? (Date.parse(gebucht) - Date.parse(kaufDatum)) / 86400000 : -1;
+    if (tageVorher >= 0 && tageVorher <= 60) {   // plausibel: Kauf vor der Buchung
+      b.datum = kaufDatum; b.datumArt = "kauf";
+    } else if (b.valuta) {
+      b.datum = b.valuta; b.datumArt = "valuta";
+    }
+    if (b.datum !== gebucht) { b.gebucht = gebucht; b.saldo = null; }
+    delete b.valuta;
+
+    const r = b.ausgabe ? String(b.beschreibung || "").match(MUSTER_RUNDUNG) : null;
+    const rundung = r ? zuBetrag(r[1]) : null;
+    if (!rundung || rundung <= 0 || rundung >= b.ausgabe) return [b];
+    b.ausgabe = Math.round((b.ausgabe - rundung) * 100) / 100;
+    // Rundungs-Hinweis aus dem Text nehmen, sonst greift z.B. die Regel «sparkonto» beim Einkauf
+    b.beschreibung = String(b.beschreibung).replace(MUSTER_RUNDUNG, " ").replace(/\s+/g, " ").trim();
+    b.aufgerundet = rundung;
+    return [b, {
+      datum: b.datum, kategorieDatei: "Sparen", zahlungsmittelDatei: "Aufrundung",
+      beschreibung: `Aufrundung zugunsten ${r[2].trim()}`, einnahme: 0, ausgabe: rundung, saldo: null,
+      transfer: true, sparen: true, aufrundung: true,
+    }];
   }
 
   // ---------- Kategorien und Zahlungsmittel zuordnen ----------
@@ -233,7 +279,6 @@
     if (!b.konto) b.konto = "Haushaltsbuch";
   }
 
-  // Setzt b.kategorie und b.zahlungsmittel (aus Datei, sonst aus Regeln)
   // ---------- Import: Konto wählen, keine Doppelten ----------
 
   /*
@@ -272,12 +317,23 @@
     return anzahl;
   }
 
-  function zuordnen(buchungen, regelText) {
+  // Bargeldbezug am Automaten (Bank-Export)
+  const MUSTER_BARGELD = /bancomat|geldautomat|bargeldbezug|\batm\b/i;
+
+  /*
+   * Setzt b.kategorie und b.zahlungsmittel (aus Datei, sonst aus Regeln).
+   * opt.bargeldAlsAusgabe: Bargeldbezüge zählen als Ausgabe «Bargeld».
+   * Standard: Umbuchung «Bargeldreserve» (das Geld ist noch da, nur in bar).
+   */
+  function zuordnen(buchungen, regelText, opt = {}) {
     const regeln = leseRegeln(regelText);
     eigeneUebertraege(buchungen);
     for (const b of buchungen) {
       migriere(b);
-      b.kategorie = b.kategorieDatei || regelKategorie(b.beschreibung, regeln)
+      const bargeld = b.quelle !== "sheet" && !b.kategorieDatei && b.ausgabe > 0 && MUSTER_BARGELD.test(b.beschreibung || "");
+      b.bargeldUmbuchung = bargeld && !opt.bargeldAlsAusgabe;
+      b.kategorie = b.kategorieDatei || (bargeld ? (opt.bargeldAlsAusgabe ? "Bargeld" : "Bargeldreserve") : "")
+        || regelKategorie(b.beschreibung, regeln)
         || (b.einnahme ? "Sonstige Einnahmen" : "Nicht zugeordnet");
       b.zahlungsmittel = b.zahlungsmittelDatei
         || (b.quelle === "sheet" ? "Karte unbekannt" : erkenneZahlungsmittel(b.beschreibung))
@@ -322,7 +378,7 @@
 
     for (const b of sortiert) {
       const pm = proMonat[monatVon(b.datum)];
-      b.umbuchung = !!b.transfer || !!b.eigenerUebertrag || istUmbuchung.has(b.kategorie.toLowerCase());
+      b.umbuchung = !!b.transfer || !!b.eigenerUebertrag || !!b.bargeldUmbuchung || istUmbuchung.has(b.kategorie.toLowerCase());
       pm.buchungen.push(b);
       if (b.umbuchung) {
         if (b.sparen) { pm.sparen += b.ausgabe; continue; }
