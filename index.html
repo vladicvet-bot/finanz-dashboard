@@ -312,6 +312,18 @@
               <ul class="offen" id="offen"></ul>
               <p class="klein-hinweis">Tipp: Ein Stichwort aus dem Text unten bei den Regeln eintragen.</p>
             </div>
+            <div class="einst-block" id="hr-block">
+              <h3>Eigene Händler-Regeln</h3>
+              <p class="klein-hinweis" id="hr-info"></p>
+              <p class="klein-hinweis">Einfügen mit Semikolon, eine Zeile pro Stichwort:<br><code>Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz</code><br>Art: Ausgabe, Einnahme, Umbuchung, Fixkosten, Nicht mitzählen. Deine Regeln gehen den Standard-Regeln vor und bleiben nur auf diesem Gerät.</p>
+              <textarea id="hr-text" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Händler-Regeln einfügen" placeholder="Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz"></textarea>
+              <div class="knopf-reihe">
+                <button class="knopf knopf-klein knopf-primaer" type="button" id="hr-pruefen">Vorschau</button>
+                <button class="knopf knopf-klein" type="button" id="hr-export">Exportieren</button>
+                <button class="knopf knopf-klein" type="button" id="hr-loeschen">Alle löschen</button>
+              </div>
+              <div id="hr-vorschau" class="hr-vorschau" hidden></div>
+            </div>
             <div class="einst-block">
               <h3>Kategorie-Regeln für Bank-Exporte</h3>
               <p class="klein-hinweis">Pro Zeile: <code>Stichwort, Stichwort =&gt; Kategorie</code>. Kommt ein Stichwort im Buchungstext vor, bekommt die Buchung diese Kategorie. Die erste passende Zeile gewinnt. Zeilen mit # sind Notizen.</p>
@@ -382,6 +394,13 @@
           <div class="karte-kopf"><h2>Wann kommen die Rechnungen?</h2><span class="karte-zusatz">nächste 12 Monate · ohne monatliche Posten</span></div>
           <ul class="fx-kalender" id="fx-kalender"></ul>
           <p class="hinweis" id="fx-kalender-fuss"></p>
+        </article>
+
+        <article class="karte breit" id="fx-abgleich-karte" hidden>
+          <div class="karte-kopf"><h2>Abgleich mit deinen Auszügen</h2></div>
+          <p class="hinweis" id="fx-abgleich-info"></p>
+          <div id="fx-abgleich"></div>
+          <p class="hinweis">Erkannt wird eine Buchung, wenn ein Wort aus dem Posten-Namen im Text steht und der Betrag ungefähr passt. Tipp: Benenne einen Posten mit ✎ so, dass ein Wort aus dem Buchungstext darin vorkommt.</p>
         </article>
 
         <article class="karte breit fx-gekuendigt-karte" id="fx-gekuendigt-karte" hidden>

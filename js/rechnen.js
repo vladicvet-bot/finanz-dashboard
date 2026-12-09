@@ -338,10 +338,110 @@
     return regeln;
   }
 
+  // Kategorien, die in einem Regel-Text vorkommen (für die Prüfung beim Import)
+  const regelZiele = text => leseRegeln(text).map(r => r.kategorie);
+
   function regelKategorie(beschreibung, regeln) {
     const t = beschreibung.toLowerCase();
     for (const r of regeln) if (r.woerter.some(w => t.includes(w))) return r.kategorie;
     return "";
+  }
+
+  // ---------- Eigene Händler-Regeln (Import per Einfügen) ----------
+  /*
+   * Format (Semikolon, eine Zeile pro Stichwort):
+   *   Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz
+   * Art: Ausgabe, Einnahme, Umbuchung, Fixkosten, Nicht mitzählen.
+   * Die Regeln bleiben nur auf dem Gerät und gehen den Standard-Regeln vor.
+   */
+  const HR_KOPF = "Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz";
+  const HR_ARTEN = { ausgabe: "Ausgabe", einnahme: "Einnahme", umbuchung: "Umbuchung", fixkosten: "Fixkosten",
+    nichtmitzaehlen: "Nicht mitzählen", nichtmitzählen: "Nicht mitzählen" };
+  const hrNorm = t => String(t ?? "").trim().toLowerCase();
+  const hrSchluessel = r => `${hrNorm(r.stichwort)}|${hrNorm(r.ausser)}|${r.betragBis ?? ""}`;
+
+  /*
+   * Liest eingefügten Text und vergleicht mit den bestehenden Regeln.
+   * kontext.kategorien: bekannte Kategorien der App (Set, klein geschrieben)
+   * kontext.fixPosten: Namen der Fixkosten-Posten (Set, klein) – leer = nicht prüfbar
+   * Ergebnis: { neu, geaendert, doppelt, ungueltig } (je Liste mit { zeile, regel, grund })
+   */
+  function haendlerRegelnLesen(text, bestehend = [], kontext = {}) {
+    const kat = kontext.kategorien || new Set();
+    const fix = kontext.fixPosten || new Set();
+    const alt = new Map(bestehend.map(r => [hrSchluessel(r), r]));
+    const gesehen = new Set();
+    const r = { neu: [], geaendert: [], doppelt: [], ungueltig: [] };
+    String(text || "").split(/\r?\n/).forEach((roh, i) => {
+      const zeile = roh.trim();
+      if (!zeile || zeile.startsWith("#")) return;
+      const f = zeile.split(zeile.includes(";") ? ";" : "\t").map(x => x.trim());
+      if (i === 0 && hrNorm(f[0]) === "stichwort") return;   // Kopfzeile
+      const nr = i + 1;
+      const kaputt = grund => r.ungueltig.push({ zeile: nr, text: zeile.slice(0, 120), grund });
+      const stichwort = f[0] || "";
+      const art = HR_ARTEN[hrNorm(f[1]).replace(/\s+/g, "")];
+      const kategorie = f[2] || "";
+      const ausser = f[3] || "";
+      const bisText = f[4] || "";
+      const betragBis = bisText ? zuBetrag(bisText) : null;
+      if (stichwort.length < 2) return kaputt("Stichwort fehlt oder ist zu kurz");
+      if (!art) return kaputt(`Unbekannte Art «${f[1] || ""}» (erlaubt: Ausgabe, Einnahme, Umbuchung, Fixkosten, Nicht mitzählen)`);
+      if (bisText && !(betragBis > 0)) return kaputt(`«Betrag bis» ist keine gültige Zahl: «${bisText}»`);
+      if (art === "Ausgabe" && !kategorie) return kaputt("Bei «Ausgabe» fehlt die Kategorie");
+      if (art === "Ausgabe" && !kat.has(hrNorm(kategorie))) return kaputt(`Unbekannte Kategorie «${kategorie}»`);
+      if (art === "Fixkosten" && !kategorie) return kaputt("Bei «Fixkosten» fehlt der Name des Postens");
+      if (art === "Fixkosten" && fix.size && !fix.has(hrNorm(kategorie))) return kaputt(`Fixkosten-Posten «${kategorie}» nicht gefunden`);
+      const regel = { stichwort, art, kategorie: ["Umbuchung", "Nicht mitzählen"].includes(art) ? "" : kategorie,
+        ausser, betragBis, notiz: f[5] || "" };
+      const k = hrSchluessel(regel);
+      if (gesehen.has(k)) return r.doppelt.push({ zeile: nr, regel, grund: "kommt in der Liste mehrfach vor" });
+      gesehen.add(k);
+      const vorher = alt.get(k);
+      if (!vorher) r.neu.push({ zeile: nr, regel });
+      else if (vorher.art === regel.art && hrNorm(vorher.kategorie) === hrNorm(regel.kategorie) && vorher.notiz === regel.notiz) {
+        r.doppelt.push({ zeile: nr, regel, grund: "gibt es schon" });
+      } else r.geaendert.push({ zeile: nr, regel, vorher });
+    });
+    return r;
+  }
+
+  // Neue und geänderte Regeln übernehmen; die übrigen bleiben unverändert
+  function haendlerRegelnUebernehmen(bestehend, vorschau) {
+    const map = new Map(bestehend.map(r => [hrSchluessel(r), r]));
+    for (const x of [...vorschau.neu, ...vorschau.geaendert]) map.set(hrSchluessel(x.regel), x.regel);
+    return [...map.values()];
+  }
+
+  function haendlerRegelnExport(regeln) {
+    const feld = t => String(t ?? "").replace(/[;\r\n]+/g, " ").trim();
+    return [HR_KOPF, ...regeln.map(r => [r.stichwort, r.art, r.kategorie, r.ausser,
+      r.betragBis != null ? Number(r.betragBis).toFixed(2) : "", r.notiz].map(feld).join(";"))].join("\n") + "\n";
+  }
+
+  // Reihenfolge: Liste wie eingegeben; beim gleichen Stichwort zuerst die mit Grenze (kleinste zuerst)
+  function haendlerRegelnSortiert(regeln) {
+    const erste = new Map();
+    regeln.forEach((r, i) => { const k = hrNorm(r.stichwort); if (!erste.has(k)) erste.set(k, i); });
+    return regeln.map((r, i) => ({ r, i })).sort((a, b) => {
+      const ga = erste.get(hrNorm(a.r.stichwort)), gb = erste.get(hrNorm(b.r.stichwort));
+      if (ga !== gb) return ga - gb;
+      const la = a.r.betragBis ?? Infinity, lb = b.r.betragBis ?? Infinity;
+      return la !== lb ? la - lb : a.i - b.i;
+    }).map(x => x.r);
+  }
+
+  // Erste passende Regel für eine Buchung (oder null)
+  function haendlerRegelFinden(b, regeln) {
+    const t = hrNorm(b.beschreibung);
+    const betrag = b.ausgabe || b.einnahme || 0;
+    for (const r of regeln) {
+      if (!t.includes(hrNorm(r.stichwort))) continue;
+      if (r.ausser && t.includes(hrNorm(r.ausser))) continue;
+      if (r.betragBis != null && betrag > r.betragBis) continue;
+      return r;
+    }
+    return null;
   }
 
   const ZAHLUNGSMITTEL_REGELN = [
@@ -416,9 +516,24 @@
    */
   function zuordnen(buchungen, regelText, opt = {}) {
     const regeln = leseRegeln(regelText);
+    const eigene = haendlerRegelnSortiert(opt.haendlerRegeln || []);
     eigeneUebertraege(buchungen);
     for (const b of buchungen) {
       migriere(b);
+      // Eigene Händler-Regeln (nur für Auszüge, gehen den Standard-Regeln vor)
+      const hr = !b.kategorieDatei && !b.fix && b.quelle !== "sheet" ? haendlerRegelFinden(b, eigene) : null;
+      b.regelArt = hr ? hr.art : "";
+      b.fixRegel = hr && hr.art === "Fixkosten" ? hr.kategorie : "";
+      if (hr) {
+        b.bargeldUmbuchung = false;
+        b.kategorie = hr.art === "Ausgabe" ? hr.kategorie
+          : hr.art === "Einnahme" ? (hr.kategorie || "Sonstige Einnahmen")
+          : hr.art === "Umbuchung" ? "Umbuchung"
+          : hr.art === "Nicht mitzählen" ? "Nicht mitzählen"
+          : (hr.kategorie || "Fixkosten");
+        b.zahlungsmittel = b.zahlungsmittelDatei || erkenneZahlungsmittel(b.beschreibung) || (b.konto === "Haushaltsbuch" ? "Unbekannt" : b.konto);
+        continue;
+      }
       const bargeld = b.quelle !== "sheet" && !b.kategorieDatei && b.ausgabe > 0 && MUSTER_BARGELD.test(b.beschreibung || "");
       b.bargeldUmbuchung = bargeld && !opt.bargeldAlsAusgabe;
       b.kategorie = b.kategorieDatei || (bargeld ? (opt.bargeldAlsAusgabe ? "Bargeld" : "Bargeldreserve") : "")
@@ -460,15 +575,19 @@
       proMonat[m] = {
         monat: m, einnahmen: 0, ausgaben: 0, nachKategorie: {}, einnahmenNachKategorie: {},
         nachZahlungsmittel: {}, buchungen: [], saldoEnde: null, umbuchungRaus: 0, umbuchungRein: 0,
-        sparen: 0, fixAusgaben: 0, variabelNachKategorie: {}, variabelNachKonto: {}, rueckerstattungen: 0,
+        sparen: 0, fixAusgaben: 0, fixGedeckt: 0, variabelNachKategorie: {}, variabelNachKonto: {}, rueckerstattungen: 0,
       };
       if (m === letzter || monate.length > 600) break;
     }
 
     for (const b of sortiert) {
       const pm = proMonat[monatVon(b.datum)];
-      b.umbuchung = !!b.transfer || !!b.eigenerUebertrag || !!b.bargeldUmbuchung || istUmbuchung.has(b.kategorie.toLowerCase());
+      b.umbuchung = !!b.transfer || !!b.eigenerUebertrag || !!b.bargeldUmbuchung || b.regelArt === "Umbuchung"
+        || istUmbuchung.has(b.kategorie.toLowerCase());
+      if (b.regelArt === "Nicht mitzählen") { pm.buchungen.push(b); continue; }   // z.B. Geschäftliches: zählt gar nicht
       pm.buchungen.push(b);
+      // In einem Auszug erkannte Fixkosten: zählen schon als Fixkosten, nicht nochmals variabel
+      if (b.fixPosten && !b.umbuchung && b.ausgabe) { pm.fixGedeckt += b.ausgabe; continue; }
       if (b.umbuchung) {
         if (b.sparen) { pm.sparen += b.ausgabe; continue; }
         if (b.fix) continue; // feste Daueraufträge zwischen eigenen Konten: nicht extra melden
@@ -1094,6 +1213,80 @@
     return liste;
   }
 
+  // ---------- Fixkosten in den Auszügen erkennen ----------
+
+  // Allgemeine Wörter, die allein keinen Posten erkennen lassen
+  const FIX_STOPPWOERTER = new Set(["gebühr", "gebühren", "konto", "versicherung", "versicherungen", "monat", "monatlich",
+    "jährlich", "rechnung", "rechnungen", "beitrag", "beiträge", "privat", "gemeinsam", "kosten", "zahlung", "dauerauftrag"]);
+  function fixStichwoerter(f) {
+    const namen = [f.posten, f.postenExcel].filter(Boolean).join(" ").toLowerCase();
+    return [...new Set(namen.split(/[^a-z0-9äöüéèàç]+/).filter(w => w.length >= 4 && !FIX_STOPPWOERTER.has(w)))];
+  }
+  const wortStart = (text, w) => new RegExp(`(^|[^a-z0-9äöüéèàç])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`).test(text);
+  const monatsZahl = m => +m.slice(5, 7);
+  const vormonat = m => { let [j, mo] = m.split("-").map(Number); mo--; if (mo < 1) { mo = 12; j--; } return `${j}-${String(mo).padStart(2, "0")}`; };
+
+  /*
+   * Gleicht Buchungen aus Auszügen mit den Fixkosten ab.
+   * - Treffer: ein Stichwort aus dem Posten-Namen steht im Text, und der Betrag liegt
+   *   zwischen der Hälfte und dem Doppelten des erwarteten Betrags (bei mehreren
+   *   passenden Posten gewinnt der nächste Betrag). Die Buchung bekommt b.fixPosten
+   *   und zählt nicht zusätzlich als variable Ausgabe – die Fixkosten zählen ja schon.
+   * - aenderungen: Treffer mit anderem Betrag (alt vs. neu).
+   * - fehlend: Monat, den der Auszug ganz abdeckt, in dem ein fälliger Posten fehlt –
+   *   nur für Posten, die schon einmal über dieses Konto bezahlt wurden.
+   * Gekündigte Posten werden ab dem Kündigungsmonat nicht mehr erwartet.
+   */
+  function fixAbgleich(buchungen, fixkosten, opt = {}) {
+    const posten = (fixkosten || []).filter(f => fixArtGenau(f, opt) === "ausgabe" && f.betrag > 0)
+      .map(f => ({ f, woerter: fixStichwoerter(f), schluessel: f.schluessel || `${f.posten}|${f.gruppe}` }))
+      .filter(p => p.woerter.length);
+    const aktiv = (f, m) => !(f.gekuendigtAb && m >= f.gekuendigtAb);
+    const treffer = [];
+    const auszug = {};   // Bank-Konto -> { von, bis }
+    for (const b of buchungen) {
+      b.fixPosten = null;
+      if (b.quelle === "sheet" || b.fix) continue;
+      const konto = b.kontoQuelle || b.konto;
+      const z = auszug[konto] ||= { von: b.datum, bis: b.datum };
+      if (b.datum < z.von) z.von = b.datum;
+      if (b.datum > z.bis) z.bis = b.datum;
+      if (!b.ausgabe || b.transfer || b.eigenerUebertrag || b.bargeldUmbuchung || ["Umbuchung", "Nicht mitzählen", "Einnahme", "Ausgabe"].includes(b.regelArt)) continue;
+      const m = monatVon(b.datum);
+      const text = String(b.beschreibung || "").toLowerCase();
+      const perRegel = b.fixRegel ? posten.filter(p => aktiv(p.f, m)
+        && [p.f.posten, p.f.postenExcel].some(n => n && n.toLowerCase() === b.fixRegel.toLowerCase())) : [];
+      const passend = perRegel.length ? perRegel : posten.filter(p => aktiv(p.f, m) && p.woerter.some(w => wortStart(text, w))
+        && b.ausgabe >= p.f.betrag / 2 && b.ausgabe <= p.f.betrag * 2);
+      if (!passend.length) continue;
+      const p = passend.sort((x, y) => Math.abs(x.f.betrag - b.ausgabe) - Math.abs(y.f.betrag - b.ausgabe))[0];
+      b.fixPosten = p.schluessel;
+      treffer.push({ datum: b.datum, monat: m, posten: p.f.posten, schluessel: p.schluessel, konto,
+        betrag: b.ausgabe, erwartet: p.f.betrag, abweichung: Math.round((b.ausgabe - p.f.betrag) * 100) / 100 });
+    }
+    const aenderungen = treffer.filter(t => Math.abs(t.abweichung) >= 0.05);
+
+    const fehlend = [];
+    for (const p of posten) {
+      const eigene = treffer.filter(t => t.schluessel === p.schluessel);
+      const monateMitTreffer = new Set(eigene.map(t => t.monat));
+      for (const konto of new Set(eigene.map(t => t.konto))) {
+        const z = auszug[konto];
+        for (let m = monatVon(z.von); m <= monatVon(z.bis); m = naechsterMonat(m)) {
+          const ganz = z.von <= `${m}-03` && z.bis >= `${m}-27`;
+          if (!ganz || !aktiv(p.f, m)) continue;
+          const monatlich = (p.f.haeufigkeit || 12) >= 12;
+          if (!monatlich && !(p.f.faellig || []).includes(monatsZahl(m))) continue;
+          // jährliche/quartalsweise Rechnungen kommen manchmal einen Monat früher oder später
+          const da = monatlich ? monateMitTreffer.has(m)
+            : [vormonat(m), m, naechsterMonat(m)].some(x => monateMitTreffer.has(x));
+          if (!da) fehlend.push({ monat: m, posten: p.f.posten, schluessel: p.schluessel, konto, erwartet: p.f.betrag });
+        }
+      }
+    }
+    return { treffer, aenderungen, fehlend };
+  }
+
   // Zusammenfassung der Fixkosten pro Monat (für die Fixkosten-Karte)
   function fixUebersicht(fixkosten, opt = {}) {
     const r = { nachGruppe: {}, einnahmen: 0, intern: 0, sparen: 0, ruecklagen: 0, transfer: 0, ignoriert: 0, ohneFaellig: 0 };
@@ -1211,7 +1404,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, kreditkarteAusTabelle, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,

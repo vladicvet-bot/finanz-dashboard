@@ -28,6 +28,7 @@ function speicher() {
       konten: [{ konto: "Bank A", art: "Konto" }],
     },
     "finanzDashboard.kontoWahl.v1": { "Bank ···1111": "Privat" },
+    "finanzDashboard.haendlerRegeln.v1": [{ stichwort: "Mustermarkt", art: "Ausgabe", kategorie: "Lebensmittel", ausser: "", betragBis: null, notiz: "" }],
     "finanzDashboard.daten.v1": { buchungen: [{ betrag: 1 }] },   // Excel-Daten: gehören NICHT in die Sicherung
   };
 }
@@ -41,7 +42,7 @@ describe("Sicherung erstellen", () => {
     assert.equal(s.typ, "sicherung");
     assert.equal(s.version, 1);
     assert.equal(s.erstellt, "2026-12-07T10:00:00.000Z");
-    gleich(Object.keys(s.inhalt).sort(), ["einstellungen", "fixMarken", "fixZuordnung", "kontoWahl", "vermoegenLokal", "vmArt", "vmVerlauf"]);
+    gleich(Object.keys(s.inhalt).sort(), ["einstellungen", "fixMarken", "fixZuordnung", "haendlerRegeln", "kontoWahl", "vermoegenLokal", "vmArt", "vmVerlauf"]);
     assert.ok(!JSON.stringify(s).includes("\"buchungen\":"), "keine Buchungen aus dem Excel");
   });
 
@@ -155,10 +156,27 @@ describe("Inhalt der Sicherung zählen", () => {
   test("zählt alle Anpassungen", () => {
     const s = S.pruefen(S.erstellen(lies(speicher())));
     const z = S.inhaltZaehlen(s.inhalt);
-    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, bankKonten: 1, leer: false });
+    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, bankKonten: 1, haendlerRegeln: 1, leer: false });
   });
   test("Sicherung nur mit Verlauf-Filter gilt als leer", () => {
     const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { vmVerlauf: { zr: "alle", ab: "auto" }, vermoegenLokal: { eintraege: [], pikett: [] } } }));
     assert.equal(S.inhaltZaehlen(s.inhalt).leer, true);
+  });
+});
+
+describe("Händler-Regeln in der Sicherung", () => {
+  test("ungültige Regeln werden beim Wiederherstellen verworfen", () => {
+    const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { haendlerRegeln: [
+      { stichwort: "Laden Muster", art: "Ausgabe", kategorie: "Lebensmittel", betragBis: 20 },
+      { stichwort: "x", art: "Ausgabe" }, { stichwort: "Laden Y", art: "Unbekannt" }, "kaputt"] } }));
+    gleich(s.inhalt.haendlerRegeln, [{ stichwort: "Laden Muster", art: "Ausgabe", kategorie: "Lebensmittel", ausser: "", betragBis: 20, notiz: "" }]);
+  });
+  test("gleiche Regel aus der Sicherung ersetzt die auf dem Gerät, andere bleiben", () => {
+    const alt = { haendlerRegeln: [{ stichwort: "Laden A", art: "Ausgabe", kategorie: "Kleider", ausser: "", betragBis: null },
+      { stichwort: "Laden B", art: "Umbuchung", kategorie: "", ausser: "", betragBis: null }] };
+    const neu = S.pruefen({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { haendlerRegeln: [
+      { stichwort: "laden a", art: "Ausgabe", kategorie: "Lebensmittel", ausser: "", betragBis: null }] } });
+    const { werte } = S.zusammenfuehren(alt, neu);
+    gleich(werte.haendlerRegeln.map(r => r.kategorie), ["Lebensmittel", ""]);
   });
 });

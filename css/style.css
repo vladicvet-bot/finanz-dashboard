@@ -773,3 +773,13 @@ input[type="date"] { font: inherit; font-size: 16px; color: var(--text); backgro
 .schalter-zeile { display: block; margin: 12px 0 4px; font-size: 0.875rem; }
 .schalter-zeile input { margin-right: 6px; }
 .schalter-zeile .klein-hinweis { display: block; margin-top: 2px; }
+
+/* Händler-Regeln: Vorschau */
+.hr-vorschau { margin-top: 10px; }
+.hr-vorschau h4 { margin: 12px 0 4px; font-size: 0.8125rem; }
+.hr-vorschau .hr-neu { color: var(--gut-text); }
+.hr-vorschau .hr-geaendert { color: var(--text); }
+.hr-vorschau .hr-doppelt { color: var(--text-leise); }
+.hr-vorschau .hr-ungueltig { color: var(--kritisch); }
+.hr-vorschau .kurzliste li span { white-space: normal; }
+.hr-vorschau .knopf { margin-top: 10px; }

@@ -102,6 +102,10 @@
     KEINE_BUCHUNGEN: "Es wurden keine Buchungen mit Datum und Betrag gefunden.",
   };
 
+  // Eigene Händler-Regeln (nur auf diesem Gerät)
+  const SPEICHER_HR = "finanzDashboard.haendlerRegeln.v1";
+  const haendlerRegeln = () => { const r = speicherLesen(SPEICHER_HR); return Array.isArray(r) ? r : []; };
+
   // Bank-Konto -> «Privat» / «Gem. Konto» (nur auf diesem Gerät)
   const SPEICHER_KONTOWAHL = "finanzDashboard.kontoWahl.v1";
   const KONTO_WAHLEN = ["Privat", "Gem. Konto"];
@@ -263,7 +267,9 @@
 
     const fix = A.fixBuchungen(fixEff(), monate, { ...fixOptionen(), topfSicht });
     let alle = buchungen.concat(pikettBuchungen(buchungen), fix);
-    A.zuordnen(alle, zustand.einst.regeln, { bargeldAlsAusgabe: !!zustand.einst.bargeldAlsAusgabe });
+    A.zuordnen(alle, zustand.einst.regeln, { bargeldAlsAusgabe: !!zustand.einst.bargeldAlsAusgabe, haendlerRegeln: haendlerRegeln() });
+    // Schritt 3: Fixkosten in den Auszügen erkennen (zählen nicht doppelt)
+    zustand.fixAbgleich = A.fixAbgleich(alle, fixEff(), fixOptionen());
     if (topfSicht) alle = alle.filter(b => b.konto === zustand.kontoFilter);
     if (!alle.length) alle = buchungen.concat(fix);
     if (!alle.length) {
@@ -396,6 +402,17 @@
   function warnungsliste() {
     const alle = window.Analyse.warnungen(zustand.daten, zustand.monat,
       { ...zustand.einst, topfSicht: zustand.kontoFilter !== "alle", topf: zustand.kontoFilter });
+    const ab = zustand.fixAbgleich;
+    if (ab) {
+      for (const x of ab.aenderungen.filter(x => x.monat === zustand.monat)) {
+        alle.push({ stufe: "warnung", titel: `Fixkosten «${x.posten}»: Betrag geändert`,
+          text: `Bisher ${Format.chf(x.erwartet)}, im Auszug vom ${Format.datum(x.datum)} ${Format.chf(x.betrag)} (${x.abweichung > 0 ? "+" : "−"}${Format.chf(Math.abs(x.abweichung))}).` });
+      }
+      for (const x of ab.fehlend.filter(x => x.monat === zustand.monat)) {
+        alle.push({ stufe: "warnung", titel: `Fixkosten «${x.posten}» fehlt`,
+          text: `Im Auszug ${x.konto} gibt es im ${Format.monat(x.monat)} keine passende Buchung (erwartet ${Format.chf(x.erwartet)}).` });
+      }
+    }
     const reihenfolge = { kritisch: 0, warnung: 1, gut: 2, info: 3 };
     alle.sort((a, b) => reihenfolge[a.stufe] - reihenfolge[b.stufe]);
     // höchstens 3 Hinweise zeigen – die wichtigsten zuerst
@@ -1199,6 +1216,27 @@ ${artWahl(k)}</td>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
 
+  // Abgleich der Fixkosten mit den geladenen Auszügen (Schritt 3)
+  function fixAbgleichKarte() {
+    const ab = zustand.fixAbgleich;
+    const karte = $("fx-abgleich-karte");
+    karte.hidden = !ab || !ab.treffer.length;
+    if (karte.hidden) return;
+    const neueste = [...ab.aenderungen].sort((a, b) => (a.datum < b.datum ? 1 : -1));
+    const geaendert = [];
+    const gesehen = new Set();
+    for (const x of neueste) if (!gesehen.has(x.schluessel)) { gesehen.add(x.schluessel); geaendert.push(x); }   // je Posten nur die neueste
+    const fehlend = [...ab.fehlend].sort((a, b) => (a.monat < b.monat ? 1 : -1)).slice(0, 12);
+    const posten = new Set(ab.treffer.map(t => t.schluessel)).size;
+    $("fx-abgleich-info").textContent = `${ab.treffer.length} ${ab.treffer.length === 1 ? "Buchung" : "Buchungen"} aus deinen Auszügen passen zu ${posten} ${posten === 1 ? "Posten" : "Posten"}. Sie zählen als Fixkosten, nicht zusätzlich als variable Ausgabe.`;
+    $("fx-abgleich").innerHTML =
+      (geaendert.length ? `<h3 class="unter-titel">Betrag geändert</h3><ul class="kurzliste">${geaendert.map(x =>
+        `<li><span>${esc(x.posten)} · ${Format.datum(x.datum)}</span><span>${Format.chf(x.erwartet)} → <strong>${Format.chf(x.betrag)}</strong></span></li>`).join("")}</ul>` : "")
+      + (fehlend.length ? `<h3 class="unter-titel">Fehlt im Auszug</h3><ul class="kurzliste">${fehlend.map(x =>
+        `<li><span>${esc(x.posten)} · ${Format.monat(x.monat)}</span><span>${Format.chf(x.erwartet)}</span></li>`).join("")}</ul>` : "")
+      + (!geaendert.length && !fehlend.length ? `<p class="hinweis">Alles wie erwartet: keine geänderten Beträge, nichts fehlt.</p>` : "");
+  }
+
   function fixkostenAnsicht() {
     const A = window.Analyse;
     const opt = fixOptionen();
@@ -1327,6 +1365,7 @@ ${artWahl(k)}</td>
     $("fx-alle").hidden = posten.length <= 10;
     // Gekündigte Posten
     $("fx-gekuendigt-karte").hidden = !gekuendigt.length;
+    fixAbgleichKarte();
     $("fx-gekuendigt-summe").textContent = gekuendigt.length
       ? `${gekuendigt.length} Posten · + ${Format.chf(gekuendigtJahr)} pro Jahr gespart` : "";
     $("fx-gekuendigt").innerHTML = gekuendigt.sort((a, b) => b.jahr - a.jahr).map(f => `
@@ -2090,6 +2129,65 @@ ${artWahl(k)}</td>
   }
   versionAnzeigen();
 
+  // ---------- Eigene Händler-Regeln (Schritt 4, nur auf diesem Gerät) ----------
+  function hrInfo() {
+    const n = haendlerRegeln().length;
+    $("hr-info").textContent = n ? `${n} eigene ${n === 1 ? "Regel" : "Regeln"} gespeichert.` : "Noch keine eigenen Regeln.";
+  }
+  hrInfo();
+  function hrKontext() {
+    const A = window.Analyse;
+    const kategorien = new Set([...A.regelZiele(A.STANDARD_REGELN), ...A.regelZiele(zustand.einst.regeln),
+      ...zustand.buchungen.map(b => b.kategorieDatei),
+      ...(zustand.daten ? Object.values(zustand.daten.proMonat).flatMap(m => Object.keys(m.nachKategorie)) : []),
+      ...fixEff().map(f => f.gruppe)].filter(Boolean).map(k => k.trim().toLowerCase()));
+    const fixPosten = new Set(fixEff().flatMap(f => [f.posten, f.postenExcel]).filter(Boolean).map(k => k.trim().toLowerCase()));
+    return { kategorien, fixPosten };
+  }
+  let hrLetzteVorschau = null;
+  $("hr-pruefen").addEventListener("click", () => {
+    const v = window.Analyse.haendlerRegelnLesen($("hr-text").value, haendlerRegeln(), hrKontext());
+    hrLetzteVorschau = v;
+    const zeile = x => `<li><span>Zeile ${x.zeile}: <strong>${esc(x.regel ? x.regel.stichwort : x.text)}</strong>${x.regel ? ` → ${esc(x.regel.art)}${x.regel.kategorie ? ` · ${esc(x.regel.kategorie)}` : ""}${x.regel.ausser ? ` · ausser «${esc(x.regel.ausser)}»` : ""}${x.regel.betragBis != null ? ` · bis ${Format.chf(x.regel.betragBis)}` : ""}` : ""}${x.vorher ? ` <em>(bisher ${esc(x.vorher.art)}${x.vorher.kategorie ? ` · ${esc(x.vorher.kategorie)}` : ""})</em>` : ""}${x.grund ? ` – ${esc(x.grund)}` : ""}</span></li>`;
+    const teil = (titel, liste, klasse) => liste.length ? `<h4 class="${klasse}">${titel} (${liste.length})</h4><ul class="kurzliste">${liste.map(zeile).join("")}</ul>` : "";
+    const anzahl = v.neu.length + v.geaendert.length;
+    $("hr-vorschau").innerHTML = teil("Neu", v.neu, "hr-neu") + teil("Geändert", v.geaendert, "hr-geaendert")
+      + teil("Schon vorhanden / doppelt", v.doppelt, "hr-doppelt") + teil("Ungültig – wird nicht übernommen", v.ungueltig, "hr-ungueltig")
+      + (anzahl ? `<button class="knopf knopf-primaer knopf-klein" type="button" id="hr-uebernehmen">${anzahl} ${anzahl === 1 ? "Regel" : "Regeln"} übernehmen</button>`
+        : `<p class="klein-hinweis">Nichts zu übernehmen.</p>`);
+    $("hr-vorschau").hidden = false;
+  });
+  $("hr-vorschau").addEventListener("click", e => {
+    if (e.target.id !== "hr-uebernehmen" || !hrLetzteVorschau) return;
+    const neu = window.Analyse.haendlerRegelnUebernehmen(haendlerRegeln(), hrLetzteVorschau);
+    if (!speicherSchreiben(SPEICHER_HR, neu)) { melde("✗ Speichern fehlgeschlagen.", true); return; }
+    const n = hrLetzteVorschau.neu.length, g = hrLetzteVorschau.geaendert.length;
+    hrLetzteVorschau = null;
+    $("hr-vorschau").hidden = true; $("hr-text").value = "";
+    hrInfo();
+    if (zustand.buchungen.length) setzeBuchungen(zustand.buchungen, false);
+    melde(`✓ ${n} neue und ${g} geänderte Händler-Regeln übernommen.`);
+  });
+  $("hr-export").addEventListener("click", () => {
+    const regeln = haendlerRegeln();
+    if (!regeln.length) { melde("Es gibt noch keine eigenen Regeln zum Exportieren."); return; }
+    const text = window.Analyse.haendlerRegelnExport(regeln);
+    const url = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = "haendler-regeln.csv"; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    $("hr-text").value = text;
+    melde(`✓ ${regeln.length} Regeln exportiert («haendler-regeln.csv»). Sie stehen auch im Textfeld zum Kopieren. Nicht ins Repository legen.`);
+  });
+  $("hr-loeschen").addEventListener("click", () => {
+    if (!haendlerRegeln().length || !confirm("Alle eigenen Händler-Regeln von diesem Gerät löschen?")) return;
+    speicherSchreiben(SPEICHER_HR, []);
+    hrInfo();
+    if (zustand.buchungen.length) setzeBuchungen(zustand.buchungen, false);
+    melde("Die eigenen Händler-Regeln wurden gelöscht.");
+  });
+
   // ---------- Sichern & Wiederherstellen (Datei bleibt auf dem Gerät) ----------
   const SPEICHER_LETZTE_SICHERUNG = "finanzDashboard.letzteSicherung.v1";
   function sicherungInfo() {
@@ -2166,6 +2264,7 @@ ${artWahl(k)}</td>
       if (x.vermoegen) t.push(anz(x.vermoegen, "Vermögensstand", "Vermögensstände"));
       if (x.pikett) t.push(anz(x.pikett, "Pikett-Eintrag", "Pikett-Einträge"));
       if (x.bankKonten) t.push(`Kontowahl bei ${anz(x.bankKonten, "Bank-Konto", "Bank-Konten")}`);
+      if (x.haendlerRegeln) t.push(anz(x.haendlerRegeln, "Händler-Regel", "Händler-Regeln"));
       return t;
     };
     const total = S.inhaltZaehlen(sicherung.inhalt);

@@ -10,6 +10,7 @@
  *     Markierungen «Prüfen»/«Kündigen»
  *   - Vermögen: Art pro Konto, Verlauf-Filter, in der App erfasste Stände und Pikett
  *   - Bank-Konten: zu welchem Konto («Privat», «Gem. Konto») ein Export gehört
+ *   - eigene Händler-Regeln
  *
  * Diese Datei rechnet nur (kein Zugriff auf Seite oder Speicher) und wird
  * automatisch getestet (tests/sicherung.test.js).
@@ -31,6 +32,7 @@
     vmVerlauf: "finanzDashboard.vmVerlauf.v1",
     vermoegenLokal: "finanzDashboard.vermoegenLokal.v1",
     kontoWahl: "finanzDashboard.kontoWahl.v1",
+    haendlerRegeln: "finanzDashboard.haendlerRegeln.v1",
   };
 
   const istObjekt = x => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -96,6 +98,14 @@
       };
     }
     if (istObjekt(ein.vermoegenLokal)) inhalt.vermoegenLokal = vermoegenPruefen(ein.vermoegenLokal);
+    if (Array.isArray(ein.haendlerRegeln)) {
+      const arten = ["Ausgabe", "Einnahme", "Umbuchung", "Fixkosten", "Nicht mitzählen"];
+      inhalt.haendlerRegeln = ein.haendlerRegeln
+        .filter(r => istObjekt(r) && typeof r.stichwort === "string" && r.stichwort.trim().length >= 2 && arten.includes(r.art))
+        .slice(0, 5000)
+        .map(r => ({ stichwort: kurz(r.stichwort).trim(), art: r.art, kategorie: kurz(r.kategorie), ausser: kurz(r.ausser),
+          betragBis: istZahl(r.betragBis) && r.betragBis > 0 ? r.betragBis : null, notiz: kurz(r.notiz, 300) }));
+    }
     if (istObjekt(ein.kontoWahl)) {
       inhalt.kontoWahl = {};
       for (const [k, v] of Object.entries(ein.kontoWahl)) if (["Privat", "Gem. Konto", ""].includes(v)) inhalt.kontoWahl[kurz(k, 100)] = v;
@@ -177,12 +187,19 @@
   function zusammenfuehren(alt, neu) {
     const i = neu.inhalt;
     const r = {};
-    const z = { einstellungen: false, fixkosten: 0, markierungen: 0, artKonten: 0, vermoegen: 0, pikett: 0, bankKonten: 0, uebersprungen: 0 };
+    const z = { einstellungen: false, fixkosten: 0, markierungen: 0, artKonten: 0, vermoegen: 0, pikett: 0, bankKonten: 0, haendlerRegeln: 0, uebersprungen: 0 };
     if (i.einstellungen) { r.einstellungen = { ...(alt.einstellungen || {}), ...i.einstellungen }; z.einstellungen = true; }
     if (i.fixZuordnung) { r.fixZuordnung = { ...(alt.fixZuordnung || {}), ...i.fixZuordnung }; z.fixkosten = Object.keys(i.fixZuordnung).length; }
     if (i.fixMarken) { r.fixMarken = { ...(alt.fixMarken || {}), ...i.fixMarken }; z.markierungen = Object.keys(i.fixMarken).length; }
     if (i.vmArt) { r.vmArt = { ...(alt.vmArt || {}), ...i.vmArt }; z.artKonten = Object.keys(i.vmArt).length; }
     if (i.vmVerlauf) r.vmVerlauf = { ...i.vmVerlauf };
+    if (i.haendlerRegeln) {
+      // gleiche Regel (Stichwort, Ausser, Grenze) aus der Sicherung gewinnt, andere bleiben
+      const k = r => `${String(r.stichwort).toLowerCase()}|${String(r.ausser || "").toLowerCase()}|${r.betragBis ?? ""}`;
+      const map = new Map((Array.isArray(alt.haendlerRegeln) ? alt.haendlerRegeln : []).map(r => [k(r), r]));
+      for (const r of i.haendlerRegeln) map.set(k(r), r);
+      r.haendlerRegeln = [...map.values()]; z.haendlerRegeln = i.haendlerRegeln.length;
+    }
     if (i.kontoWahl) { r.kontoWahl = { ...(alt.kontoWahl || {}), ...i.kontoWahl }; z.bankKonten = Object.keys(i.kontoWahl).length; }
     if (i.vermoegenLokal) {
       const a = alt.vermoegenLokal || {};
@@ -219,6 +236,7 @@
       vermoegen: Array.isArray(v.eintraege) ? v.eintraege.length : 0,
       pikett: Array.isArray(v.pikett) ? v.pikett.length : 0,
       bankKonten: n(inhalt.kontoWahl),
+      haendlerRegeln: Array.isArray(inhalt.haendlerRegeln) ? inhalt.haendlerRegeln.length : 0,
     };
     z.leer = Object.values(z).every(x => x === 0);
     return z;
