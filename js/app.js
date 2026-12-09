@@ -101,6 +101,25 @@
     KEINE_BUCHUNGEN: "Es wurden keine Buchungen mit Datum und Betrag gefunden.",
   };
 
+  // Bank-Konto -> «Privat» / «Gem. Konto» (nur auf diesem Gerät)
+  const SPEICHER_KONTOWAHL = "finanzDashboard.kontoWahl.v1";
+  const KONTO_WAHLEN = ["Privat", "Gem. Konto"];
+  function kontoWaehlen(e, dateiname) {
+    const wahl = speicherLesen(SPEICHER_KONTOWAHL) || {};
+    if (e.konto in wahl) return Promise.resolve(wahl[e.konto]);
+    const dlg = $("dlg-konto");
+    $("kw-info").textContent = `${dateiname}: Bank-Konto «${e.konto}», ${Format.datum(e.von)} – ${Format.datum(e.bis)}.`;
+    return new Promise(fertig => {
+      dlg.addEventListener("close", () => {
+        const w = KONTO_WAHLEN.includes(dlg.returnValue) ? dlg.returnValue : "";
+        speicherSchreiben(SPEICHER_KONTOWAHL, { ...(speicherLesen(SPEICHER_KONTOWAHL) || {}), [e.konto]: w });
+        fertig(w);
+      }, { once: true });
+      dlg.returnValue = "";
+      dlg.showModal();
+    });
+  }
+
   /*
    * Lädt eine oder mehrere Dateien und fügt sie zu den vorhandenen Daten hinzu.
    * Gleiches Konto + gleicher Zeitraum -> die neue Datei ersetzt die alten
@@ -137,8 +156,11 @@
           geladen++;
           continue;
         }
-        alle = alle.filter(b => !(b.konto === e.konto && b.datum >= e.von && b.datum <= e.bis)).concat(e.buchungen);
-        t = `✓ ${name}: ${e.buchungen.length} Buchungen · ${e.konto} · ${Format.datum(e.von)} – ${Format.datum(e.bis)}`;
+        const kontoName = e.istBank ? await kontoWaehlen(e, name) : "";
+        const imp = window.Analyse.importErsetzen(alle, e, kontoName);
+        alle = imp.buchungen;
+        t = `✓ ${name}: ${e.buchungen.length} Buchungen · ${kontoName ? `${kontoName} (${e.konto})` : e.konto} · ${Format.datum(e.von)} – ${Format.datum(e.bis)}`;
+        if (imp.ersetzt) t += ` · ${imp.ersetzt} bisherige Buchungen aus diesem Zeitraum ersetzt`;
         const n = e.uebersprungen;
         if (n) t += ` · ${n} ${n === 1 ? "Zeile" : "Zeilen"} ohne Datum/Betrag übersprungen`;
         const fehlend = e.fehlendeSpalten.map(s => NAMEN[s]).filter(Boolean);
@@ -171,7 +193,7 @@
       zeilenText.push("Achtung: Verschiedene Quellen (Finanz-Sheet, Haushaltsbuch, Bank-Export) sind gleichzeitig geladen. Dieselben Ausgaben könnten doppelt zählen. Nicht benötigte Konten kannst du unter «Einstellungen und Daten» entfernen.");
     }
     const offen = zustand.buchungen.filter(b => b.kategorie === "Nicht zugeordnet").length;
-    if (offen) zeilenText.push(`${offen} Buchungen ohne Kategorie – Regeln dafür kannst du unter «Einstellungen und Daten» ergänzen.`);
+    if (offen) zeilenText.push(`${offen} ${offen === 1 ? "Buchung" : "Buchungen"} ohne Kategorie – Regeln dafür kannst du unter «Einstellungen und Daten» ergänzen.`);
     melde(zeilenText.join("\n"), fehler);
   }
 
@@ -1669,19 +1691,35 @@ ${artWahl(k)}</td>
     const el = $("konten");
     const proKonto = {};
     for (const b of zustand.buchungen) {
-      const name = b.quelle === "sheet" ? "Finanz-Sheet" : b.konto;
-      const k = proKonto[name] ||= { anzahl: 0, von: b.datum, bis: b.datum };
+      const name = b.quelle === "sheet" ? "Finanz-Sheet" : (b.kontoQuelle || b.konto);
+      const k = proKonto[name] ||= { anzahl: 0, von: b.datum, bis: b.datum, bank: !!b.kontoQuelle, konto: b.konto };
       k.anzahl++;
       if (b.datum < k.von) k.von = b.datum;
       if (b.datum > k.bis) k.bis = b.datum;
     }
+    const optionen = name => {
+      const aktuell = proKonto[name].konto === name ? "" : proKonto[name].konto;
+      return [...KONTO_WAHLEN, ""].map(w => `<option value="${esc(w)}"${w === aktuell ? " selected" : ""}>${w || "Name aus der Datei"}</option>`).join("");
+    };
     el.innerHTML = Object.entries(proKonto).map(([name, k]) => `
       <li>
         <div><strong>${esc(name)}</strong>
-        <span>${k.anzahl} Buchungen · ${Format.datum(k.von)} – ${Format.datum(k.bis)}${name === "Finanz-Sheet" && zustand.fixkosten.length ? ` · ${zustand.fixkosten.length} Fixkosten-Posten` : ""}</span></div>
+        <span>${k.anzahl} Buchungen · ${Format.datum(k.von)} – ${Format.datum(k.bis)}${name === "Finanz-Sheet" && zustand.fixkosten.length ? ` · ${zustand.fixkosten.length} Fixkosten-Posten` : ""}</span>
+        ${k.bank && !zustand.quelle.beispiel ? `<label class="kw-auswahl">gehört zu <select data-kontowahl="${esc(name)}">${optionen(name)}</select></label>` : ""}</div>
         ${zustand.quelle.beispiel ? "" : `<button class="knopf knopf-klein" type="button" data-entfernen="${esc(name)}">Entfernen</button>`}
       </li>`).join("");
   }
+
+  $("konten").addEventListener("change", e => {
+    const sel = e.target.closest("[data-kontowahl]");
+    if (!sel) return;
+    const quelle = sel.dataset.kontowahl;
+    speicherSchreiben(SPEICHER_KONTOWAHL, { ...(speicherLesen(SPEICHER_KONTOWAHL) || {}), [quelle]: sel.value });
+    for (const b of zustand.buchungen) if (b.quelle !== "sheet" && b.kontoQuelle === quelle) b.konto = sel.value || quelle;
+    setzeBuchungen(zustand.buchungen, false);
+    speichern();
+    melde(`«${quelle}» gehört jetzt zu «${sel.value || quelle}».`);
+  });
 
   // Häufigste Texte ohne Kategorie -> Hilfe beim Regeln-Schreiben
   function offeneBuchungen() {
@@ -1963,7 +2001,7 @@ ${artWahl(k)}</td>
     if (!knopf) return;
     const konto = knopf.dataset.entfernen;
     if (!confirm(`Alle Buchungen von «${konto}» von diesem Gerät entfernen?`)) return;
-    const rest = zustand.buchungen.filter(b => konto === "Finanz-Sheet" ? b.quelle !== "sheet" : (b.konto !== konto || b.quelle === "sheet"));
+    const rest = zustand.buchungen.filter(b => konto === "Finanz-Sheet" ? b.quelle !== "sheet" : ((b.kontoQuelle || b.konto) !== konto || b.quelle === "sheet"));
     if (konto === "Finanz-Sheet") zustand.fixkosten = [];
     if (!rest.length && !zustand.fixkosten.length) { $("loeschen").click(); return; }
     rest.forEach((b, i) => { b.nr = i; });
@@ -2124,6 +2162,7 @@ ${artWahl(k)}</td>
       if (x.artKonten) t.push(`Art bei ${anz(x.artKonten, "Vermögenskonto", "Vermögenskonten")}`);
       if (x.vermoegen) t.push(anz(x.vermoegen, "Vermögensstand", "Vermögensstände"));
       if (x.pikett) t.push(anz(x.pikett, "Pikett-Eintrag", "Pikett-Einträge"));
+      if (x.bankKonten) t.push(`Kontowahl bei ${anz(x.bankKonten, "Bank-Konto", "Bank-Konten")}`);
       return t;
     };
     const total = S.inhaltZaehlen(sicherung.inhalt);

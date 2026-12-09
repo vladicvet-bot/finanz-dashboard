@@ -27,6 +27,7 @@ function speicher() {
       pikett: [{ datum: "2026-11-27", anzahl: 2, betrag: 150, aufKK: false }],
       konten: [{ konto: "Bank A", art: "Konto" }],
     },
+    "finanzDashboard.kontoWahl.v1": { "Bank ···1111": "Privat" },
     "finanzDashboard.daten.v1": { buchungen: [{ betrag: 1 }] },   // Excel-Daten: gehören NICHT in die Sicherung
   };
 }
@@ -40,7 +41,7 @@ describe("Sicherung erstellen", () => {
     assert.equal(s.typ, "sicherung");
     assert.equal(s.version, 1);
     assert.equal(s.erstellt, "2026-12-07T10:00:00.000Z");
-    gleich(Object.keys(s.inhalt).sort(), ["einstellungen", "fixMarken", "fixZuordnung", "vermoegenLokal", "vmArt", "vmVerlauf"]);
+    gleich(Object.keys(s.inhalt).sort(), ["einstellungen", "fixMarken", "fixZuordnung", "kontoWahl", "vermoegenLokal", "vmArt", "vmVerlauf"]);
     assert.ok(!JSON.stringify(s).includes("\"buchungen\":"), "keine Buchungen aus dem Excel");
   });
 
@@ -154,7 +155,7 @@ describe("Inhalt der Sicherung zählen", () => {
   test("zählt alle Anpassungen", () => {
     const s = S.pruefen(S.erstellen(lies(speicher())));
     const z = S.inhaltZaehlen(s.inhalt);
-    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, leer: false });
+    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, bankKonten: 1, leer: false });
   });
   test("Sicherung nur mit Verlauf-Filter gilt als leer", () => {
     const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { vmVerlauf: { zr: "alle", ab: "auto" }, vermoegenLokal: { eintraege: [], pikett: [] } } }));

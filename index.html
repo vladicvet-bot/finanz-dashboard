@@ -305,7 +305,7 @@
             <div class="einst-block">
               <h3>Geladene Konten</h3>
               <ul class="konten" id="konten"></ul>
-              <p class="klein-hinweis">Weitere Konten fügst du oben mit «Datei hinzufügen» dazu. Lädst du einen neuen Export vom gleichen Konto, ersetzt er die alten Buchungen im selben Zeitraum.</p>
+              <p class="klein-hinweis">Weitere Konten fügst du oben mit «Datei hinzufügen» dazu. Lädst du einen neuen Export vom gleichen Konto, ersetzt er die alten Buchungen im selben Zeitraum. Bei Bank-Exporten wählst du, ob sie zu «Privat» oder «Gem. Konto» gehören. Überträge zwischen deinen geladenen Konten zählen als Umbuchung.</p>
             </div>
             <div class="einst-block" id="offen-box" hidden>
               <h3>Ohne Kategorie (häufigste Texte)</h3>
@@ -548,6 +548,21 @@
     </p>
     <p class="fuss-version"><span id="app-version"></span> · <button class="link-knopf" type="button" data-was-ist-neu>Was ist neu?</button></p>
   </footer>
+
+  <dialog class="dialog" id="dlg-konto" aria-labelledby="kw-titel">
+    <form method="dialog">
+      <div class="dialog-kopf">
+        <h2 id="kw-titel">Welches Konto ist das?</h2>
+      </div>
+      <p class="klein-hinweis" id="kw-info"></p>
+      <div class="knopf-reihe kw-wahl">
+        <button class="knopf knopf-primaer" value="Privat">Privat</button>
+        <button class="knopf knopf-primaer" value="Gem. Konto">Gem. Konto</button>
+        <button class="knopf" value="">Name aus der Datei</button>
+      </div>
+      <p class="klein-hinweis">Die Wahl wird nur auf diesem Gerät gespeichert. Ändern kannst du sie unter «Einstellungen und Daten» → «Geladene Konten».</p>
+    </form>
+  </dialog>
 
   <dialog class="dialog" id="dlg-neu" aria-labelledby="neu-titel">
     <form method="dialog">

@@ -470,3 +470,64 @@ describe("Kennzahlen aus dem Sheet anzeigen", () => {
     assert.equal(art("Schulden"), "chf");
   });
 });
+
+// =====================================================================
+describe("Weitere Auszüge: Konto wählen und keine Doppelten", () => {
+  // Erfundene Konten «Bank ···1111» (Privat) und «Bank ···2222» (Gem. Konto)
+  const export1 = (von, bis, buchungen) => ({ konto: "Bank ···1111", von, bis, buchungen });
+  const b = (datum, text, betrag) => ({ datum, beschreibung: text, einnahme: betrag > 0 ? betrag : 0, ausgabe: betrag < 0 ? -betrag : 0 });
+
+  test("Buchungen bekommen das gewählte Konto und merken sich das Bank-Konto", () => {
+    const r = A.importErsetzen([], export1("2026-10-01", "2026-10-31", [b("2026-10-05", "Laden", -20)]), "Privat");
+    assert.equal(r.buchungen[0].konto, "Privat");
+    assert.equal(r.buchungen[0].kontoQuelle, "Bank ···1111");
+  });
+
+  test("ohne Wahl bleibt der Name aus der Datei", () => {
+    const r = A.importErsetzen([], export1("2026-10-01", "2026-10-31", [b("2026-10-05", "Laden", -20)]), "");
+    assert.equal(r.buchungen[0].konto, "Bank ···1111");
+  });
+
+  test("erneuter Import desselben Auszugs ersetzt statt verdoppelt", () => {
+    const e = export1("2026-10-01", "2026-10-31", [b("2026-10-05", "Laden", -20), b("2026-10-25", "Lohn", 5000)]);
+    let r = A.importErsetzen([], e, "Privat");
+    r = A.importErsetzen(r.buchungen, e, "Privat");
+    assert.equal(r.buchungen.length, 2);
+    assert.equal(r.ersetzt, 2);
+  });
+
+  test("nur derselbe Zeitraum und dasselbe Konto wird ersetzt; Sheet-Buchungen bleiben", () => {
+    const alt = [
+      { ...b("2026-09-10", "September", -10), konto: "Privat", kontoQuelle: "Bank ···1111" },
+      { ...b("2026-10-10", "anderes Konto", -10), konto: "Gem. Konto", kontoQuelle: "Bank ···2222" },
+      { ...b("2026-10-10", "aus dem Sheet", -10), konto: "Privat", quelle: "sheet" },
+      { ...b("2026-10-12", "älterer Import ohne kontoQuelle", -10), konto: "Bank ···1111" },
+    ];
+    const r = A.importErsetzen(alt, export1("2026-10-01", "2026-10-31", [b("2026-10-05", "neu", -5)]), "Privat");
+    const texte = r.buchungen.map(x => x.beschreibung).sort();
+    assert.deepEqual([...texte], ["September", "anderes Konto", "aus dem Sheet", "neu"]);
+  });
+
+  test("Übertrag zwischen den eigenen Konten ist eine Umbuchung", () => {
+    const liste = [
+      { ...b("2026-10-01", "Lohn Arbeitgeber", 5000), konto: "Privat", kontoQuelle: "Bank ···1111" },
+      { ...b("2026-10-02", "Zahlung an ···2222 Haushalt", -1500), konto: "Privat", kontoQuelle: "Bank ···1111" },
+      { ...b("2026-10-02", "Gutschrift von ···1111", 1500), konto: "Gem. Konto", kontoQuelle: "Bank ···2222" },
+      { ...b("2026-10-03", "Supermarkt", -100), konto: "Gem. Konto", kontoQuelle: "Bank ···2222" },
+      { ...b("2026-10-04", "Zahlung an ···9999 Vermieter", -1200), konto: "Gem. Konto", kontoQuelle: "Bank ···2222" },
+    ];
+    A.zuordnen(liste, "");
+    assert.deepEqual(liste.map(x => x.eigenerUebertrag), [false, true, true, false, false]);
+    const r = A.berechne(liste, ["Umbuchung"]);
+    const m = r.proMonat["2026-10"];
+    assert.equal(m.einnahmen, 5000, "nur der Lohn ist eine Einnahme");
+    assert.equal(m.ausgaben, 1300, "Supermarkt + Vermieter, der Übertrag zählt nicht");
+  });
+
+  test("Standard-Regeln: Depot, Krypto, Kinderkonto, Aufladung und Kartenabrechnung sind Umbuchungen", () => {
+    const liste = ["Einzahlung Depot", "Kauf Krypto App", "Kinderkonto Sparen", "Aufladung Prepaid", "Kartenabrechnung Oktober", "Dauerauftrag Rechnungskonto"]
+      .map((t, i) => ({ ...b(`2026-10-0${i + 1}`, t, -100), konto: "Privat", kontoQuelle: "Bank ···1111" }));
+    A.zuordnen(liste, A.STANDARD_REGELN);
+    assert.deepEqual(liste.map(x => x.kategorie), Array(6).fill("Umbuchung"));
+  });
+});
