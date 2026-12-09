@@ -149,11 +149,15 @@ for i, t in enumerate(["Topf", "Einnahmen", "Fix & Sparen", "Variabel", "Übrig"
     setze(14, 2 + i, t)
 setze(15, 2, "Gem. Konto"); setze(15, 3, 3100.00); setze(15, 6, 120.00)
 setze(16, 2, "Privat"); setze(16, 3, 7240.00); setze(16, 6, 310.00)
-kennzahlen = [("Einnahmen total", 8740.00), ("Fixkosten total", 5320.00), ("Variabel total", 1850.00),
-              ("Übrig total", 430.00), ("Sparquote", 0.12), ("Dauerauftrag Rechnungskonto Gem.", 400.00),
-              ("Rücklagen pro Monat", 300.00), ("Säule 3a pro Monat", 300.00), ("Dauerauftrag Rechnungskonto Privat", 520.00),
-              ("Fixkosten pro Tag", 177.33), None, ("Kreditkarte Schulden", 640.00), ("Kreditkarte Limite", 5000.00),
-              ("Offene Rechnungen", 0.00), ("Budget übrig", 380.00), ("Tage bis Monatsende", 10)]
+# «Gruppe: Wert» erscheint im Dashboard gruppiert unter dem Titel «Gruppe»
+kennzahlen = [("Rücklage für Quartals- & Jahresrechnungen / Monat", 480.00), ("Sparen & Investieren privat / Monat", 600.00),
+              ("Sparquote privat (vom Lohn)", 0.12),
+              ("Rechnungskonto Gem.: Dauerauftrag", 400.00), ("Rechnungskonto Gem.: nötig für Rechnungen", 455.50),
+              ("Rechnungskonto Gem.: Differenz", -55.50),
+              ("Rechnungskonto Privat: Dauerauftrag", 520.00), ("Rechnungskonto Privat: verteilt", 498.20),
+              ("Rechnungskonto Privat: Differenz", 21.80), None,
+              ("Kreditkarte: Schulden", 640.00), ("Kreditkarte: Limite", 5000.00), ("Kreditkarte: noch verfügbar", 4360.00),
+              ("Kreditkarte: Auslastung", 0.128), ("Tage bis Monatsende", 10)]
 for i, k in enumerate(kennzahlen):
     if k:
         setze(18 + i, 2, k[0]); setze(18 + i, 6, k[1])

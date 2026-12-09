@@ -957,6 +957,25 @@
     return r;
   }
 
+  // Kennzahlen fürs Anzeigen ordnen: «Kreditkarte: Limite» und «Kreditkarte: Schulden»
+  // kommen unter den Titel «Kreditkarte». Ohne Doppelpunkt → Gruppe ohne Titel.
+  // art: "prozent" (Quote, Anteil, Auslastung als 0–1.5), "anzahl" (Tage …) oder "chf".
+  function kennzahlenGruppieren(werte) {
+    const gruppen = [];
+    for (const w of werte || []) {
+      const m = String(w.label).match(/^(.+?)\s*:\s*(.+)$/);
+      const titel = m ? m[1] : "";
+      const label = m ? m[2].charAt(0).toUpperCase() + m[2].slice(1) : w.label;
+      const prozent = /quote|%|anteil|auslastung/i.test(w.label) && Math.abs(w.wert) <= 1.5;
+      const anzahl = !prozent && /tage|anzahl|monate|stück/i.test(w.label);
+      const eintrag = { label, wert: w.wert, art: prozent ? "prozent" : anzahl ? "anzahl" : "chf" };
+      let g = gruppen.find(x => x.titel === titel);
+      if (!g) { g = { titel, werte: [] }; gruppen.push(g); }
+      g.werte.push(eintrag);
+    }
+    return gruppen;
+  }
+
   // Welche Fixkosten werden in den nächsten Monaten fällig?
   function faelligkeiten(fixkosten, abMonat, anzahl = 3, opt = {}) {
     fixkosten = fixkosten.filter(f => fixArtGenau(f, opt) === "ausgabe");
@@ -1004,7 +1023,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, ausArbeitsmappe, schwaerzen, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, ausArbeitsmappe, schwaerzen, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,

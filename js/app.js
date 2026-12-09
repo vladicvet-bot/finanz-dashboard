@@ -1463,11 +1463,12 @@ ${artWahl(k)}</td>
     $("karte-sheet").hidden = !k || !k.werte.length;
     if ($("karte-sheet").hidden) return;
     $("sheet-monat").textContent = k.monat ? `Stand Export: ${Format.monat(k.monat.slice(0, 7))}` : "";
-    $("sheet-werte").innerHTML = k.werte.map(w => {
-      const prozent = /quote|%|anteil/i.test(w.label) && Math.abs(w.wert) <= 1.5;
-      const anzahl = /tage|anzahl|monate|stück/i.test(w.label);
-      const wert = prozent ? Format.prozent(w.wert) : anzahl ? Format.zahl(w.wert) : Format.chf(w.wert);
-      return `<li><span>${esc(w.label)}</span><span class="betrag">${wert}</span></li>`;
+    $("sheet-werte").innerHTML = window.Analyse.kennzahlenGruppieren(k.werte).map(g => {
+      const zeilen = g.werte.map(w => {
+        const wert = w.art === "prozent" ? Format.prozent(w.wert) : w.art === "anzahl" ? Format.zahl(w.wert) : Format.chf(w.wert);
+        return `<li><span class="sw-label">${esc(w.label)}</span><span class="betrag${w.wert < 0 ? " negativ" : ""}">${wert}</span></li>`;
+      }).join("");
+      return `<li class="sw-gruppe">${g.titel ? `<h4>${esc(g.titel)}</h4>` : ""}<ul>${zeilen}</ul></li>`;
     }).join("");
   }
 
