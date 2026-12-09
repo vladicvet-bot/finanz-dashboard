@@ -11,6 +11,13 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 32, datum: "2026-12-09", neu: [
+        "Kreditkarten-Auszug (CSV) lesen: Käufe als Ausgabe, Zahlung an die Karte als Umbuchung, Sollzins als Gebühr, Fremdwährung als Hinweis.",
+        "Karten- und Transaktionsnummern werden nie gespeichert.",
+        "Vorbereitet: Sammel-Daueraufträge in einzelne Posten aufteilen (wird aktiv, sobald das CSV-Format bestätigt ist).",
+      ],
+    },
+    {
       nummer: 31, datum: "2026-12-09", neu: [
         "Raiffeisen: Aufrundungen («inkl. Rundungsbetrag … zugunsten …») werden abgezogen und als Sparen gezählt.",
         "Raiffeisen: Es gilt das Kaufdatum aus dem Text (wichtig am Monatswechsel), sonst die Valuta.",

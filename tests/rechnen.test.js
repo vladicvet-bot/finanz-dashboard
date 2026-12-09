@@ -610,3 +610,92 @@ describe("Raiffeisen-Import genauer (alle Texte und Beträge erfunden)", () => {
     rappen(m.ausgaben, 120, "Rückerstattung verringert die Ausgaben");
   });
 });
+
+// =====================================================================
+describe("Kreditkarten-CSV (Format mit TransactionId · CardId …, Werte erfunden)", () => {
+  const KOPF = "TransactionId,CardId,Date,ValutaDate,Amount,Currency,OriginalAmount,OriginalCurrency,MerchantName,MerchantPlace,MerchantCountry,StateType,Details,Type,Exchange Rate";
+  const ZEILEN = [
+    "TRX2026010100000000001,000000ABCDEF0000,2026-01-03 12:15:00,2026-01-05 00:00:00,24.500,CHF,24.500,CHF,Beispiel Laden,Musterstadt,CHE,BOOKED,BEISPIEL LADEN MUSTERSTADT,merchant,1.000000",
+    "TRX2026010100000000002,000000ABCDEF0000,2026-01-07 19:40:00,2026-01-08 00:00:00,9.450,CHF,9.990,EUR,example-shop.de,,,BOOKED,WWW.EXAMPLE-SHOP.DE,merchant,0.946000",
+    "TRX2026010100000000003,,2026-01-10 08:00:00,2026-01-09 00:00:00,-300.000,CHF,-300.000,CHF,,,,BOOKED,Ihre Zahlung - Danke,merchant,1.000000",
+    "TRX2026010100000000004,,2026-01-14 06:00:00,2026-01-13 00:00:00,12.300,CHF,12.300,CHF,,,,BOOKED,Sollzins,merchant,1.000000",
+    "TRX2026010100000000005,000000ABCDEF0000,2026-01-02 10:00:00,2026-01-04 00:00:00,-5.000,CHF,-5.000,CHF,Beispiel Laden,Musterstadt,CHE,BOOKED,GUTSCHRIFT,merchant,1.000000",
+  ];
+  // wie der CSV-Leser der App: Komma getrennt, Leerzeile am Schluss
+  const zeilen = [KOPF, ...ZEILEN, ""].map(z => z.split(","));
+  const r = A.ausArbeitsmappe([{ name: "export", zeilen }], "karte.csv");
+
+  test("wird erkannt, sortiert und ohne Leerzeile gelesen", () => {
+    assert.equal(r.istKarte, true);
+    assert.equal(r.konto, "Kreditkarte");
+    assert.equal(r.buchungen.length, 5);
+    assert.deepEqual([...r.buchungen.map(b => b.datum)], ["2026-01-02", "2026-01-03", "2026-01-07", "2026-01-10", "2026-01-14"]);
+    assert.equal(r.von, "2026-01-02"); assert.equal(r.bis, "2026-01-14");
+  });
+
+  test("Betrag aus «Amount» (3 Nachkommastellen), Fremdwährung nur als Hinweis", () => {
+    const eur = r.buchungen.find(b => b.datum === "2026-01-07");
+    assert.equal(eur.ausgabe, 9.45);
+    assert.equal(eur.beschreibung, "example-shop.de (EUR 9.99)");
+    assert.equal(r.buchungen.find(b => b.datum === "2026-01-03").beschreibung, "Beispiel Laden, Musterstadt");
+  });
+
+  test("Zahlung an die Karte = Umbuchung, Sollzins = Gebühr, Gutschrift = Rückerstattung", () => {
+    A.zuordnen(r.buchungen, A.STANDARD_REGELN);
+    const nach = d => r.buchungen.find(b => b.datum === d);
+    assert.equal(nach("2026-01-10").kategorie, "Umbuchung");
+    assert.equal(nach("2026-01-14").kategorie, "Rechnungen & Gebühren");
+    assert.equal(nach("2026-01-02").kategorie, "Rückerstattung");
+    const m = A.berechne(r.buchungen, ["Umbuchung"]).proMonat["2026-01"];
+    rappen(m.einnahmen, 0, "Zahlung an die Karte ist keine Einnahme");
+    rappen(m.ausgaben, 24.5 + 9.45 + 12.3 - 5);
+  });
+
+  test("Karten- und Transaktionsnummer werden nie gespeichert", () => {
+    const json = JSON.stringify(r);
+    assert.ok(!json.includes("ABCDEF"), "keine CardId");
+    assert.ok(!json.includes("TRX2026"), "keine TransactionId");
+  });
+});
+
+describe("Blatt «Einnahmen» und «Ausgaben» mit den aktuellen Spalten", () => {
+  test("Einnahmen (6 Spalten) und Ausgaben (7 Spalten) werden gezählt", () => {
+    const r = A.ausArbeitsmappe([
+      { name: "Ausgaben", zeilen: [["Datum", "Was / Geschäft", "Kategorie", "Betrag CHF", "Konto", "Zahlmittel", "Notiz"],
+        ["03.11.2026", "Laden Muster", "Lebensmittel", 50, "Gem. Konto", "Andere", ""],
+        ["04.11.2026", "Laden Beispiel", "Kleider", 30, "Privat", "", "ohne Zahlmittel"]] },
+      { name: "Einnahmen", zeilen: [["Datum", "Was / Quelle", "Art", "Betrag CHF", "Konto", "Notiz"],
+        ["25.11.2026", "Pikettdienst", "Pikett", 300, "Privat", ""],
+        ["26.11.2026", "Muster", "Andere", 50, "Gem. Konto", "erfunden"]] },
+    ]);
+    assert.equal(r.anzahlAusgaben, 2);
+    assert.equal(r.anzahlEinnahmen, 2);
+    assert.equal(r.buchungen.find(b => b.beschreibung === "Muster").konto, "Gem. Konto");
+  });
+});
+
+describe("Sammel-Dauerauftrag aufteilen (Text erfunden)", () => {
+  const POS1 = "- Muster Immobilien AG, Beispielweg 1, 8000 Zürich, CH, Miete Januar";
+  const POS2 = "- Max Muster, Testgasse 2, 8000 Zürich, CH, Für Rechnungen";
+  const erwartet = [
+    { empfaenger: "Muster Immobilien AG", mitteilung: "Miete Januar", betrag: 1200 },
+    { empfaenger: "Max Muster", mitteilung: "Für Rechnungen", betrag: 300 },
+  ];
+  const gleichJSON = (ist, soll) => assert.deepEqual(JSON.parse(JSON.stringify(ist)), soll);
+
+  test("Betrag auf der nächsten Zeile", () => {
+    gleichJSON(A.dauerauftragAufteilen(`Dauerauftrag:\n${POS1}\n1'200.00\n${POS2}\n300.00`, -1500), erwartet);
+  });
+  test("Betrag direkt am Ende der Mitteilung (ohne Leerzeichen)", () => {
+    gleichJSON(A.dauerauftragAufteilen(`Dauerauftrag: ${POS1}1'200.00 ${POS2}300.00`, 1500), erwartet);
+  });
+  test("keine Adresse im Ergebnis", () => {
+    const json = JSON.stringify(A.dauerauftragAufteilen(`Dauerauftrag:\n${POS1}\n1'200.00\n${POS2}\n300.00`, 1500));
+    assert.ok(!json.includes("Beispielweg") && !json.includes("8000"));
+  });
+  test("Summe passt nicht oder kein Sammel-Dauerauftrag -> nichts wird aufgeteilt", () => {
+    assert.equal(A.dauerauftragAufteilen(`Dauerauftrag:\n${POS1}\n1'200.00\n${POS2}\n300.00`, 1600), null);
+    assert.equal(A.dauerauftragAufteilen("Dauerauftrag: Muster AG Miete", 1200), null);
+    assert.equal(A.dauerauftragAufteilen("Laden Muster", 20), null);
+  });
+});

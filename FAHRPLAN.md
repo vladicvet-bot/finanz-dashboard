@@ -20,7 +20,7 @@ Hier stehen bewusst **keine Namen von Banken, Karten, Apps oder Firmen**, die ta
 | Schritt | Inhalt | Stand |
 |---|---|---|
 | **1 – Sicherheitsnetz** | Tests mit `node --test`, Stichtag am 27., neutrales Repository. Ergänzt: IBAN und Kartennummern im Buchungstext werden geschwärzt, der Rechnungs-Topf hat einen neutralen Namen. | ✅ erledigt (Version 23 und 27) |
-| **2 – Weitere Auszüge** | Zweites Bankkonto (gleiches CSV-Format) und Kreditkarten-Auszug (erst nach einer Vorlage). Beim Import wird pro Datei das Konto gewählt («Privat» / «Gem. Konto»). Eine Kartenbuchung ist eine Ausgabe, die Sammelzahlung an die Karte eine Umbuchung. Umbuchungs-Stichwörter sind anpassbar. Ein erneuter Import ersetzt den gleichen Zeitraum, es entstehen keine doppelten Buchungen. Dazu wird geklärt, warum die Haupt-Excel «0 Einnahmen» zeigt (Spaltennamen ohne Beträge). | 🟡 Teil 1 erledigt (Version 30): Konto wählen, keine Doppelten, Umbuchungen. Offen: Kreditkarten-Auszug (wartet auf Vorlage), «0 Einnahmen» |
+| **2 – Weitere Auszüge** | Zweites Bankkonto (gleiches CSV-Format) und Kreditkarten-Auszug (erst nach einer Vorlage). Beim Import wird pro Datei das Konto gewählt («Privat» / «Gem. Konto»). Eine Kartenbuchung ist eine Ausgabe, die Sammelzahlung an die Karte eine Umbuchung. Umbuchungs-Stichwörter sind anpassbar. Ein erneuter Import ersetzt den gleichen Zeitraum, es entstehen keine doppelten Buchungen. Dazu wird geklärt, warum die Haupt-Excel «0 Einnahmen» zeigt (Spaltennamen ohne Beträge). | ✅ erledigt (Version 30 und 32). «0 Einnahmen»: Die Spalten werden korrekt erkannt (Test). Falls es weiter auftritt, die Datei neu laden und melden. |
 | **3 – Fixkosten erkennen** | Passende Buchungen zählen nicht doppelt als variable Ausgabe. Es gibt einen Hinweis, wenn sich der Betrag ändert (alt / neu) und wenn eine erwartete Buchung fehlt. | offen |
 | **4 – Händler-Regeln importieren** | Regeln per Einfügen aus der Zwischenablage übernehmen (Format folgt). Vorher gibt es eine Vorschau, und nichts wird stillschweigend überschrieben. | offen |
 | **5 – Export «Monatssumme für Claude»** | Summen je Kategorie und Topf, Einnahmen, Umbuchungen und Fixkosten, als Text und als `.md`. Ohne IBAN, Einzelbuchungen oder Händlernamen. | offen |
@@ -29,7 +29,7 @@ Hier stehen bewusst **keine Namen von Banken, Karten, Apps oder Firmen**, die ta
 
 | Schritt | Inhalt | Stand |
 |---|---|---|
-| **9 – Raiffeisen-Import genauer** | Aufrundung abziehen (Rundung = Sparen), Kaufdatum statt Buchungsdatum (sonst Valuta), Sammel-Daueraufträge in Unterpositionen aufteilen, Bancomat = Umbuchung «Bargeldreserve» (umstellbar), Art «Rückerstattung» im Blatt «Einnahmen». | 🟡 erledigt bis auf die Sammel-Daueraufträge (Version 31) – wartet auf eine erfundene Beispielzeile |
+| **9 – Raiffeisen-Import genauer** | Aufrundung abziehen (Rundung = Sparen), Kaufdatum statt Buchungsdatum (sonst Valuta), Sammel-Daueraufträge in Unterpositionen aufteilen, Bancomat = Umbuchung «Bargeldreserve» (umstellbar), Art «Rückerstattung» im Blatt «Einnahmen». | 🟡 erledigt (Version 31). Sammel-Daueraufträge: Aufteilen ist gebaut und getestet (Version 32), wird mit dem Import verbunden, sobald eine anonymisierte CSV-Zeile vorliegt |
 
 ## Phase 2 – Geräte synchron, ohne Server
 

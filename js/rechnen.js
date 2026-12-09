@@ -171,6 +171,95 @@
     };
   }
 
+  // ---------- Kreditkarten-CSV ----------
+  /*
+   * Erkannt an den Spalten TransactionId · CardId · Date · Amount · MerchantName · Details.
+   * - Amount (CHF, belastet) ist massgebend; positiv = Belastung.
+   * - CardId leer + negativer Betrag = Zahlung an die Karte -> Umbuchung.
+   * - CardId leer + «Sollzins» = Ausgabe «Rechnungen & Gebühren».
+   * - Negativer Betrag mit Karte = Gutschrift des Händlers -> Rückerstattung.
+   * - Datum = Kaufdatum («Date»). Kein Saldo. CardId und TransactionId werden NIE gespeichert.
+   */
+  const KK_KONTO = "Kreditkarte";
+  function kreditkarteAusTabelle(zeilen) {
+    let kopfZeile = -1, sp = null;
+    for (let i = 0; i < Math.min(zeilen.length, 10); i++) {
+      const n = (zeilen[i] || []).map(normName);
+      if (n.includes("transactionid") && n.includes("merchantname") && n.includes("amount") && n.includes("cardid")) {
+        sp = {};
+        for (const k of ["cardid", "date", "valutadate", "amount", "currency", "originalamount", "originalcurrency",
+          "merchantname", "merchantplace", "details"]) sp[k] = n.indexOf(k);
+        kopfZeile = i; break;
+      }
+    }
+    if (!sp) return null;
+    const feld = (z, k) => (sp[k] >= 0 ? z[sp[k]] : null);
+    const buchungen = [];
+    let uebersprungen = 0;
+    for (let i = kopfZeile + 1; i < zeilen.length; i++) {
+      const z = zeilen[i] || [];
+      if (z.every(v => v == null || String(v).trim() === "")) continue;   // Leerzeile am Dateiende
+      const datum = zuDatum(feld(z, "date")) || zuDatum(feld(z, "valutadate"));
+      const betrag = zuBetrag(feld(z, "amount"));
+      if (!datum || !betrag) { uebersprungen++; continue; }
+      const ohneKarte = !String(feld(z, "cardid") ?? "").trim();
+      const haendler = text(feld(z, "merchantname"));
+      const ort = text(feld(z, "merchantplace"));
+      const details = text(feld(z, "details"));
+      let beschreibung = haendler ? (ort ? `${haendler}, ${ort}` : haendler) : details;
+      const waehrung = text(feld(z, "originalcurrency")).toUpperCase();
+      const original = zuBetrag(feld(z, "originalamount"));
+      if (waehrung && waehrung !== "CHF" && original != null) beschreibung += ` (${waehrung} ${Math.abs(original).toFixed(2)})`;
+      const b = {
+        datum, kategorieDatei: "", zahlungsmittelDatei: "Kreditkarte", beschreibung,
+        einnahme: betrag < 0 ? -betrag : 0, ausgabe: betrag > 0 ? betrag : 0, saldo: null,
+      };
+      if (ohneKarte && betrag < 0) { b.kategorieDatei = "Umbuchung"; b.transfer = true; b.beschreibung = details || "Zahlung an die Kreditkarte"; }
+      else if (ohneKarte && /sollzins/i.test(details)) b.kategorieDatei = "Rechnungen & Gebühren";
+      else if (betrag < 0) b.kategorieDatei = "Rückerstattung";
+      buchungen.push(b);
+    }
+    if (!buchungen.length) throw new Error("KEINE_BUCHUNGEN");
+    // Die Datei ist nicht sortiert (Zahlungen stehen am Schluss)
+    buchungen.sort((a, b) => (a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0));
+    buchungen.forEach((b, i) => { b.konto = KK_KONTO; b.nr = i; });
+    return {
+      buchungen, uebersprungen, fehlendeSpalten: [], konto: KK_KONTO, istBank: true, istKarte: true,
+      von: buchungen[0].datum, bis: buchungen[buchungen.length - 1].datum,
+    };
+  }
+
+  // ---------- Sammel-Dauerauftrag ----------
+  /*
+   * Text «Dauerauftrag:» mit Unterpositionen, je beginnend mit «- »:
+   *   - Name, Adresse, PLZ Ort, Land, Mitteilung <Betrag>
+   * Der Betrag steht auf der nächsten Zeile oder direkt am Ende der Mitteilung
+   * (auch ohne Leerzeichen, z.B. «Für Rechnungen300.00»).
+   * Ergebnis nur, wenn die Summe der Unterpositionen genau der Belastung entspricht;
+   * sonst null (dann bleibt die Buchung unverändert – nichts wird geraten).
+   * Gespeichert werden nur Name und Mitteilung, keine Adresse.
+   * Hinweis: Noch nicht mit dem CSV-Import verbunden – das Format im CSV folgt.
+   */
+  function dauerauftragAufteilen(text, belastung) {
+    const t = String(text || "");
+    if (!/dauerauftrag\s*:/i.test(t)) return null;
+    const teile = t.slice(t.search(/dauerauftrag\s*:/i)).split(/(?:^|\n|\s)-\s+(?=\S)/).slice(1);
+    if (teile.length < 2) return null;
+    const positionen = [];
+    for (const roh of teile) {
+      const zeile = roh.replace(/\s+/g, " ").trim();
+      const m = zeile.match(/(\d{1,3}(?:['’]\d{3})+|\d+)\.(\d{2})$/);
+      if (!m) return null;
+      const betrag = zuBetrag(`${m[1]}.${m[2]}`);
+      const ohneBetrag = zeile.slice(0, m.index).trim().replace(/,$/, "");
+      const felder = ohneBetrag.split(",").map(x => x.trim()).filter(Boolean);
+      positionen.push({ empfaenger: felder[0] || "", mitteilung: felder.length > 1 ? felder[felder.length - 1] : "", betrag });
+    }
+    const summe = Math.round(positionen.reduce((a, p) => a + p.betrag, 0) * 100);
+    if (belastung != null && summe !== Math.round(Math.abs(belastung) * 100)) return null;
+    return positionen;
+  }
+
   // ---------- Details aus dem Text von Bank-Buchungen (Raiffeisen-Format) ----------
 
   // «… 30.11.2026, 18:45, Debitkarte …» -> Kaufdatum
@@ -947,6 +1036,10 @@
         bis: buchungen.length ? buchungen[buchungen.length - 1].datum : null,
       };
     }
+    for (const blatt of blaetter) {
+      const karte = kreditkarteAusTabelle(blatt.zeilen);
+      if (karte) return { typ: "tabelle", fixkosten: [], ...karte };
+    }
     let letzterFehler = new Error("KEINE_SPALTEN");
     for (const blatt of blaetter) {
       try {
@@ -1118,7 +1211,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, kreditkarteAusTabelle, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,
