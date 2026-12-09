@@ -11,6 +11,14 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 34, datum: "2026-12-09", neu: [
+        "Eigene Händler-Regeln: per Einfügen importieren (Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz).",
+        "Vorschau vor dem Übernehmen: neue, geänderte, doppelte und ungültige Zeilen – ungültige werden nicht übernommen.",
+        "Deine Regeln gehen den Standard-Regeln vor; Export im selben Format und in der Sicherung enthalten.",
+        "Arten Umbuchung, Fixkosten (erkennt den Posten ohne Umbenennen) und Nicht mitzählen (z.B. Geschäftliches).",
+      ],
+    },
+    {
       nummer: 33, datum: "2026-12-09", neu: [
         "Fixkosten in den Auszügen erkennen: Passende Buchungen zählen nicht mehr doppelt (Fixkosten + variable Ausgabe).",
         "Hinweis, wenn sich der Betrag eines Fixkosten-Postens ändert (alt → neu).",

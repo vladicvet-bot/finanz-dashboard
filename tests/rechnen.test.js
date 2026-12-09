@@ -762,3 +762,100 @@ describe("Schritt 3: Fixkosten in den Auszügen erkennen (erfunden)", () => {
     rappen(m.fixGedeckt, 1500);
   });
 });
+
+// =====================================================================
+describe("Schritt 4: eigene Händler-Regeln (alle Regeln erfunden)", () => {
+  const LISTE = [
+    "Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz",
+    "Mustermarkt;Ausgabe;Lebensmittel;Mustermarkt Restaurant;;",
+    "Tankstelle Beispiel;Ausgabe;Auswärts & Kaffee;;15.00;kleiner Betrag = Kaffee",
+    "Tankstelle Beispiel;Ausgabe;Auto & Parkplatz;;;sonst Tanken",
+    "Beispiel Streaming;Fixkosten;Streaming-Abo;;;",
+    "Muster Sparplan;Umbuchung;;;;",
+    "Musterfirma Shop;Nicht mitzählen;;;;geschäftlich",
+  ].join("\n");
+  const kontext = {
+    kategorien: new Set(["lebensmittel", "auswärts & kaffee", "auto & parkplatz"]),
+    fixPosten: new Set(["streaming-abo"]),
+  };
+  const v = A.haendlerRegelnLesen(LISTE, [], kontext);
+  const regeln = A.haendlerRegelnUebernehmen([], v);
+  const b = (text, betrag) => ({ datum: "2026-11-10", beschreibung: text, einnahme: 0, ausgabe: betrag, konto: "Privat", kontoQuelle: "Bank ···1111" });
+
+  test("Vorschau: alle 6 Zeilen sind neu, Kopfzeile wird übersprungen", () => {
+    assert.equal(v.neu.length, 6);
+    assert.equal(v.ungueltig.length + v.doppelt.length + v.geaendert.length, 0);
+  });
+
+  test("Vorschau: geändert, doppelt und ungültig", () => {
+    const neu = A.haendlerRegelnLesen([
+      "Mustermarkt;Ausgabe;Lebensmittel;Mustermarkt Restaurant;;",      // doppelt (gibt es schon)
+      "Muster Sparplan;Ausgabe;Lebensmittel;;;",                         // geändert (Art)
+      "Laden X;Ausgabe;Gibt es nicht;;;",                                // unbekannte Kategorie
+      "Laden Y;Irgendwas;;;;",                                           // unbekannte Art
+      "Laden Z;Ausgabe;Lebensmittel;;abc;",                              // Betrag ungültig
+      "Beispiel Abo;Fixkosten;Unbekannter Posten;;;",                    // Posten fehlt
+      "Laden W;Ausgabe;Lebensmittel;;;", "Laden W;Ausgabe;Lebensmittel;;;", // doppelt in der Liste
+    ].join("\n"), regeln, kontext);
+    assert.equal(neu.doppelt.length, 2);
+    assert.equal(neu.geaendert.length, 1);
+    assert.equal(neu.geaendert[0].vorher.art, "Umbuchung");
+    assert.equal(neu.ungueltig.length, 4);
+    assert.equal(neu.neu.length, 1);
+    const nach = A.haendlerRegelnUebernehmen(regeln, neu);
+    assert.equal(nach.length, 7, "ungültige werden nicht übernommen");
+    assert.equal(nach.find(r => r.stichwort === "Muster Sparplan").art, "Ausgabe");
+  });
+
+  test("Anwendung: Ausser-Text, Betragsgrenze (engere gewinnt), Umbuchung, Nicht mitzählen", () => {
+    const liste = [
+      b("MUSTERMARKT Zentrum", 80),
+      b("Mustermarkt Restaurant Mittag", 25),
+      b("Tankstelle Beispiel 12", 4.5),
+      b("Tankstelle Beispiel 12", 70),
+      b("Muster Sparplan Oktober", 200),
+      b("Musterfirma Shop Lieferung", 300),
+    ];
+    A.zuordnen(liste, A.STANDARD_REGELN, { haendlerRegeln: regeln });
+    assert.deepEqual([...liste.map(x => x.kategorie)],
+      ["Lebensmittel", "Restaurant", "Auswärts & Kaffee", "Auto & Parkplatz", "Umbuchung", "Nicht mitzählen"]);
+    const m = A.berechne(liste, ["Umbuchung"]).proMonat["2026-11"];
+    rappen(m.ausgaben, 80 + 25 + 4.5 + 70, "Sparplan und Geschäftliches zählen nicht");
+  });
+
+  test("eigene Regeln gehen den Standard-Regeln vor", () => {
+    const eigen = A.haendlerRegelnUebernehmen([], A.haendlerRegelnLesen("restaurant;Ausgabe;Lebensmittel;;;", [], kontext));
+    const liste = [b("Restaurant Muster", 30)];
+    A.zuordnen(liste, A.STANDARD_REGELN, { haendlerRegeln: eigen });
+    assert.equal(liste[0].kategorie, "Lebensmittel");
+  });
+
+  test("Art «Fixkosten» erkennt den Posten ohne Umbenennen", () => {
+    const fix = A.ausArbeitsmappe([{ name: "Fixkosten", zeilen: [
+      ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Konto"], ["Streaming-Abo", "Abos", "monatlich", 20, "Privat"]] }]).fixkosten;
+    const liste = [b("BEISPIEL STREAMING 123", 22)];
+    A.zuordnen(liste, A.STANDARD_REGELN, { haendlerRegeln: regeln });
+    const ab = A.fixAbgleich(liste, fix);
+    assert.equal(ab.treffer.length, 1);
+    assert.equal(ab.aenderungen[0].betrag, 22);
+  });
+
+  test("Export im selben Format, wieder einlesbar", () => {
+    const text = A.haendlerRegelnExport(regeln);
+    assert.equal(text.split("\n")[0], A.HR_KOPF);
+    assert.ok(text.includes("Tankstelle Beispiel;Ausgabe;Auswärts & Kaffee;;15.00;kleiner Betrag = Kaffee"));
+    const wieder = A.haendlerRegelnLesen(text, regeln, kontext);
+    assert.equal(wieder.doppelt.length, 6);
+    assert.equal(wieder.neu.length + wieder.geaendert.length + wieder.ungueltig.length, 0);
+  });
+
+  test("Aufrundung «zugunsten Mitglieder Sparkonto» wird abgezogen", () => {
+    const r = A.buchungenAusTabelle([
+      ["IBAN", "Booked At", "Text", "Credit/Debit Amount", "Balance", "Valuta Date"],
+      ["CH00 0000 0000 0000 4444 4", "2026-11-10 00:00:00.0", "Laden Muster inkl. Rundungsbetrag von CHF 0.40 zugunsten Mitglieder Sparkonto", "-7.40", "992.60", "2026-11-10"],
+    ]);
+    assert.equal(r.buchungen[0].ausgabe, 7);
+    assert.equal(r.buchungen[1].ausgabe, 0.4);
+    assert.equal(r.buchungen[1].beschreibung, "Aufrundung zugunsten Mitglieder Sparkonto");
+  });
+});

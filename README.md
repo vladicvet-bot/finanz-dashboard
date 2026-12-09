@@ -66,7 +66,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 33 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 34 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -144,6 +144,34 @@ Damit zeigt das Dashboard zusätzlich:
 Das Dashboard verbindet sich bewusst **nicht** mit Google, so bleibt die Netzwerk-Sperre bestehen. Für neue Zahlen lädst du die Datei einfach erneut. Sie ersetzt die Buchungen im gleichen Zeitraum.
 
 **Geschäftliches ausblenden:** Unter «Einstellungen und Daten → nicht mitzählen» trägst du die Kategorie oder Gruppe ein, zum Beispiel deinen Firmennamen. Diese Angabe bleibt nur auf deinem Gerät.
+
+## Eigene Händler-Regeln
+
+Unter «Einstellungen und Daten» → **«Eigene Händler-Regeln»** fügst du deine Regeln als Text ein: mit Semikolon getrennt, eine Zeile pro Stichwort. Die Kopfzeile darf dabei sein.
+
+```
+Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz
+Mustermarkt;Ausgabe;Lebensmittel;Mustermarkt Restaurant;;
+Tankstelle Beispiel;Ausgabe;Restaurant;;15.00;kleiner Betrag = Kaffee
+Tankstelle Beispiel;Ausgabe;Mobilität;;;sonst Tanken
+Muster Sparplan;Umbuchung;;;;
+```
+
+- **Stichwort:** ein Teil des Buchungstexts. Gross- und Kleinschreibung spielt keine Rolle.
+- **Art:**
+  - **Ausgabe:** Die Kategorie muss es in der App schon geben.
+  - **Einnahme**
+  - **Umbuchung:** zählt weder als Ausgabe noch als Einnahme.
+  - **Fixkosten:** Als Kategorie steht der Name des Fixkosten-Postens. So wird der Posten erkannt, ohne dass du ihn umbenennst.
+  - **Nicht mitzählen:** zählt gar nicht, z.B. für Geschäftliches.
+- **Ausser wenn enthält:** Die Regel gilt nicht, wenn dieser Text auch im Buchungstext steht.
+- **Betrag bis:** Die Regel gilt nur bis zu diesem Betrag. Beim gleichen Stichwort gewinnt die Regel mit Grenze vor der ohne Grenze.
+
+**Vorschau:** Bevor etwas übernommen wird, zeigt die App neue, geänderte, schon vorhandene oder doppelte und ungültige Zeilen. Ungültig ist z.B. eine unbekannte Kategorie oder Art. Ungültige Zeilen werden nicht übernommen.
+
+**Vorrang und Speicherung:** Deine Regeln gehen den Standard-Regeln vor. Sie gelten für Bank- und Kreditkarten-Auszüge und werden nur auf dem Gerät gespeichert. In der Sicherung sind sie enthalten.
+
+**Export:** «Exportieren» speichert `haendler-regeln.csv` im selben Format. Die Datei gehört nicht ins Repository, `.gitignore` schliesst CSV-Dateien aus.
 
 ## Andere Formate: einfaches Haushaltsbuch
 
@@ -275,7 +303,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 78` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 87` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
@@ -284,6 +312,7 @@ Die Tests prüfen:
 - Raiffeisen-Details: Aufrundung, Kaufdatum/Valuta, Bancomat, und die Arten Pikett, Andere und Rückerstattung im Blatt «Einnahmen»,
 - den Kreditkarten-CSV (ohne gespeicherte Kartennummer) und das Aufteilen von Sammel-Daueraufträgen,
 - den Abgleich der Fixkosten mit den Auszügen (keine Doppelzählung, geänderter Betrag, fehlende Buchung),
+- eigene Händler-Regeln: Vorschau (neu, geändert, doppelt, ungültig), Ausser-Text, Betragsgrenze, Vorrang, Export,
 - Fixkosten pro Monat und Fälligkeiten,
 - dass Umbuchungen und die Kreditkarten-Begleichung nicht als Ausgabe zählen,
 - «nicht mitzählen», den ignorierten Planwert Pikett,

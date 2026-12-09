@@ -312,6 +312,18 @@
               <ul class="offen" id="offen"></ul>
               <p class="klein-hinweis">Tipp: Ein Stichwort aus dem Text unten bei den Regeln eintragen.</p>
             </div>
+            <div class="einst-block" id="hr-block">
+              <h3>Eigene Händler-Regeln</h3>
+              <p class="klein-hinweis" id="hr-info"></p>
+              <p class="klein-hinweis">Einfügen mit Semikolon, eine Zeile pro Stichwort:<br><code>Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz</code><br>Art: Ausgabe, Einnahme, Umbuchung, Fixkosten, Nicht mitzählen. Deine Regeln gehen den Standard-Regeln vor und bleiben nur auf diesem Gerät.</p>
+              <textarea id="hr-text" rows="6" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Händler-Regeln einfügen" placeholder="Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz"></textarea>
+              <div class="knopf-reihe">
+                <button class="knopf knopf-klein knopf-primaer" type="button" id="hr-pruefen">Vorschau</button>
+                <button class="knopf knopf-klein" type="button" id="hr-export">Exportieren</button>
+                <button class="knopf knopf-klein" type="button" id="hr-loeschen">Alle löschen</button>
+              </div>
+              <div id="hr-vorschau" class="hr-vorschau" hidden></div>
+            </div>
             <div class="einst-block">
               <h3>Kategorie-Regeln für Bank-Exporte</h3>
               <p class="klein-hinweis">Pro Zeile: <code>Stichwort, Stichwort =&gt; Kategorie</code>. Kommt ein Stichwort im Buchungstext vor, bekommt die Buchung diese Kategorie. Die erste passende Zeile gewinnt. Zeilen mit # sind Notizen.</p>
