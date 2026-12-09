@@ -25,6 +25,12 @@ Hier stehen bewusst **keine Namen von Banken, Karten, Apps oder Firmen**, die ta
 | **4 – Händler-Regeln importieren** | Regeln per Einfügen aus der Zwischenablage übernehmen (Format folgt). Vorher gibt es eine Vorschau, und nichts wird stillschweigend überschrieben. | offen |
 | **5 – Export «Monatssumme für Claude»** | Summen je Kategorie und Topf, Einnahmen, Umbuchungen und Fixkosten, als Text und als `.md`. Ohne IBAN, Einzelbuchungen oder Händlernamen. | offen |
 
+### Zusatz
+
+| Schritt | Inhalt | Stand |
+|---|---|---|
+| **9 – Raiffeisen-Import genauer** | Aufrundung abziehen (Rundung = Sparen), Kaufdatum statt Buchungsdatum (sonst Valuta), Sammel-Daueraufträge in Unterpositionen aufteilen, Bancomat = Umbuchung «Bargeldreserve» (umstellbar), Art «Rückerstattung» im Blatt «Einnahmen». | 🟡 erledigt bis auf die Sammel-Daueraufträge (Version 31) – wartet auf eine erfundene Beispielzeile |
+
 ## Phase 2 – Geräte synchron, ohne Server
 
 | Schritt | Inhalt | Stand |

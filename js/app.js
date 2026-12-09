@@ -49,6 +49,7 @@
     kategorieProzent: 30, minSparquote: 10, grosseAusgabe: 500, umbuchungen: "Umbuchung",
     regeln: window.Analyse.STANDARD_REGELN,
     topfSaldo: "", topfEinzahlung: "",
+    bargeldAlsAusgabe: false,                // Bancomat-Bezüge: Standard = Umbuchung «Bargeldreserve»
     ignorierePosten: "Pikett",               // Planwerte, die anderswo tatsächlich erfasst werden
     ruecklagen: "Ferien, Weiterbildung",     // «Sparen & Investieren», das später ausgegeben wird
   };
@@ -262,7 +263,7 @@
 
     const fix = A.fixBuchungen(fixEff(), monate, { ...fixOptionen(), topfSicht });
     let alle = buchungen.concat(pikettBuchungen(buchungen), fix);
-    A.zuordnen(alle, zustand.einst.regeln);
+    A.zuordnen(alle, zustand.einst.regeln, { bargeldAlsAusgabe: !!zustand.einst.bargeldAlsAusgabe });
     if (topfSicht) alle = alle.filter(b => b.konto === zustand.kontoFilter);
     if (!alle.length) alle = buchungen.concat(fix);
     if (!alle.length) {
@@ -1680,6 +1681,7 @@ ${artWahl(k)}</td>
     $("e-ignorieren").value = zustand.einst.ignorierePosten ?? "";
     $("e-ruecklagen").value = zustand.einst.ruecklagen ?? "";
     $("e-topf-saldo").value = zustand.einst.topfSaldo ?? "";
+    $("e-bargeld").checked = !!zustand.einst.bargeldAlsAusgabe;
     $("e-topf-ein").value = zustand.einst.topfEinzahlung ?? "";
     $("e-topf-ein").placeholder = zustand.fixkosten.length
       ? Format.betrag(window.Analyse.topfBedarfProMonat(fixAktiv())) : "";
@@ -1751,6 +1753,7 @@ ${artWahl(k)}</td>
       ruecklagen: $("e-ruecklagen").value.trim(),
       topfSaldo: $("e-topf-saldo").value.trim(),
       topfEinzahlung: $("e-topf-ein").value.trim(),
+      bargeldAlsAusgabe: $("e-bargeld").checked,
     };
     speicherSchreiben(SPEICHER_EINST, zustand.einst);
     setzeBuchungen(zustand.buchungen, false); // neu rechnen
@@ -1980,7 +1983,7 @@ ${artWahl(k)}</td>
   $("details").addEventListener("toggle", () => { if ($("details").open && zustand.daten) zeichneDiagramme(); });
 
   $("suche").addEventListener("input", buchungsTabelle);
-  for (const id of ["e-kat", "e-spar", "e-gross", "e-umb", "e-regeln", "e-ignorieren", "e-ruecklagen", "e-topf-saldo", "e-topf-ein"]) $(id).addEventListener("change", einstellungAendern);
+  for (const id of ["e-kat", "e-spar", "e-gross", "e-umb", "e-regeln", "e-ignorieren", "e-ruecklagen", "e-topf-saldo", "e-topf-ein", "e-bargeld"]) $(id).addEventListener("change", einstellungAendern);
 
   $("loeschen").addEventListener("click", () => {
     if (!confirm("Gespeicherte Finanzdaten von diesem Gerät löschen – auch die hier erfassten Vermögenswerte und Pikett?\n\nTipp: vorher «Für Excel kopieren» nutzen. Deine Excel-Datei selbst bleibt unverändert.")) return;

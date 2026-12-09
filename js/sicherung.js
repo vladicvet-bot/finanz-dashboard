@@ -124,6 +124,7 @@
     e = einstellungenAktualisieren(e);
     const r = {};
     for (const k of ["kategorieProzent", "minSparquote", "grosseAusgabe"]) if (istZahl(e[k])) r[k] = e[k];
+    if (typeof e.bargeldAlsAusgabe === "boolean") r.bargeldAlsAusgabe = e.bargeldAlsAusgabe;
     for (const k of ["umbuchungen", "regeln", "topfSaldo", "topfEinzahlung", "ignorierePosten", "ruecklagen"]) {
       if (typeof e[k] === "string") r[k] = kurz(e[k], 20000);
     }

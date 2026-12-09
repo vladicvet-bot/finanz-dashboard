@@ -316,6 +316,8 @@
               <h3>Kategorie-Regeln für Bank-Exporte</h3>
               <p class="klein-hinweis">Pro Zeile: <code>Stichwort, Stichwort =&gt; Kategorie</code>. Kommt ein Stichwort im Buchungstext vor, bekommt die Buchung diese Kategorie. Die erste passende Zeile gewinnt. Zeilen mit # sind Notizen.</p>
               <textarea id="e-regeln" rows="10" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Kategorie-Regeln"></textarea>
+              <label class="schalter-zeile"><input type="checkbox" id="e-bargeld"> Bancomat-Bezüge als Ausgabe zählen
+                <span class="klein-hinweis">Aus (Standard): Bargeldbezüge sind eine Umbuchung «Bargeldreserve» – das Geld ist ja noch da, nur in bar.</span></label>
               <button class="knopf knopf-klein" type="button" id="regeln-standard">Standard-Regeln wiederherstellen</button>
             </div>
             <div class="einst-block" id="sicherung-block">

@@ -531,3 +531,82 @@ describe("Weitere Auszüge: Konto wählen und keine Doppelten", () => {
     assert.deepEqual(liste.map(x => x.kategorie), Array(6).fill("Umbuchung"));
   });
 });
+
+// =====================================================================
+describe("Raiffeisen-Import genauer (alle Texte und Beträge erfunden)", () => {
+  const KOPF = ["IBAN", "Booked At", "Text", "Credit/Debit Amount", "Balance", "Valuta Date"];
+  const IBAN = "CH00 0000 0000 0000 4444 4";
+  const lies = zeilen => A.buchungenAusTabelle([KOPF, ...zeilen.map(z => [IBAN, ...z])]);
+
+  test("1) Aufrundung: Ausgabe ohne Rundungsbetrag, Rundung ist Sparen", () => {
+    const r = lies([["2026-11-10 00:00:00.0", "Laden Muster 08.11.2026, 12:15, Debitkarte inkl. Rundungsbetrag von CHF 0.35 zugunsten Sparkonto Muster", "-12.35", "987.65", "2026-11-10"]]);
+    assert.equal(r.buchungen.length, 2);
+    const [kauf, rund] = r.buchungen;
+    assert.equal(kauf.ausgabe, 12);
+    assert.equal(kauf.beschreibung, "Laden Muster 08.11.2026, 12:15, Debitkarte");
+    assert.equal(kauf.datum, "2026-11-08", "Kaufdatum");
+    assert.equal(rund.ausgabe, 0.35);
+    assert.equal(rund.beschreibung, "Aufrundung zugunsten Sparkonto Muster");
+    A.zuordnen(r.buchungen, A.STANDARD_REGELN);
+    const m = A.berechne(r.buchungen, ["Umbuchung"]).proMonat["2026-11"];
+    rappen(m.ausgaben, 12);
+    rappen(m.sparen, 0.35);
+  });
+
+  test("1) ohne Rundungsbetrag bleibt die Buchung unverändert", () => {
+    const r = lies([["2026-11-10 00:00:00.0", "Laden Muster", "-12.35", "987.65", "2026-11-10"]]);
+    assert.equal(r.buchungen.length, 1);
+    assert.equal(r.buchungen[0].ausgabe, 12.35);
+  });
+
+  test("2) Kaufdatum im Text gilt – auch über den Monatswechsel", () => {
+    const r = lies([["2026-12-01 00:00:00.0", "Laden Muster 30.11.2026, 18:45, Debitkarte", "-40.00", "960.00", "2026-12-01"]]);
+    assert.equal(r.buchungen[0].datum, "2026-11-30");
+    assert.equal(r.buchungen[0].saldo, null, "Saldo gehört zum Buchungstag, nicht zum Kaufdatum");
+  });
+
+  test("2) ohne Kaufdatum (z.B. TWINT) gilt die Valuta", () => {
+    const r = lies([["2026-12-02 00:00:00.0", "TWINT Zahlung an Muster", "-15.00", "945.00", "2026-11-30"]]);
+    assert.equal(r.buchungen[0].datum, "2026-11-30");
+  });
+
+  test("2) ohne Kaufdatum und gleiche Valuta: Buchungsdatum und Saldo bleiben", () => {
+    const r = lies([["2026-12-02 00:00:00.0", "Gutschrift Muster", "100.00", "1045.00", "2026-12-02"]]);
+    assert.equal(r.buchungen[0].datum, "2026-12-02");
+    assert.equal(r.buchungen[0].saldo, 1045);
+  });
+
+  test("4) Bancomat-Bezug: Standard ist Umbuchung «Bargeldreserve»", () => {
+    const r = lies([["2026-11-05 00:00:00.0", "Bancomat Bargeldbezug Muster", "-200.00", "800.00", "2026-11-05"],
+                    ["2026-11-06 00:00:00.0", "Laden Muster", "-50.00", "750.00", "2026-11-06"]]);
+    A.zuordnen(r.buchungen, A.STANDARD_REGELN);
+    assert.equal(r.buchungen[0].kategorie, "Bargeldreserve");
+    rappen(A.berechne(r.buchungen, ["Umbuchung"]).proMonat["2026-11"].ausgaben, 50);
+  });
+
+  test("4) Einstellung «als Ausgabe»: Bancomat zählt als Ausgabe «Bargeld»", () => {
+    const r = lies([["2026-11-05 00:00:00.0", "Bancomat Bargeldbezug Muster", "-200.00", "800.00", "2026-11-05"]]);
+    A.zuordnen(r.buchungen, A.STANDARD_REGELN, { bargeldAlsAusgabe: true });
+    assert.equal(r.buchungen[0].kategorie, "Bargeld");
+    rappen(A.berechne(r.buchungen, ["Umbuchung"]).proMonat["2026-11"].ausgaben, 200);
+  });
+
+  test("5) Tab «Einnahmen»: Art Pikett, Andere und Rückerstattung werden erkannt", () => {
+    const r = A.ausArbeitsmappe([
+      { name: "Ausgaben", zeilen: [["Datum", "Was / Geschäft", "Kategorie", "Betrag CHF", "Konto"],
+        ["03.11.2026", "Laden Muster", "Kleider", 200, "Privat"]] },
+      { name: "Einnahmen", zeilen: [["Datum", "Was / Quelle", "Art", "Betrag CHF", "Konto"],
+        ["25.11.2026", "Pikettdienst", "Pikett", 300, "Privat"],
+        ["26.11.2026", "Verkauf Velo", "Andere", 50, "Privat"],
+        ["27.11.2026", "Laden Muster Retoure", "Rückerstattung", 80, "Privat"]] },
+    ]);
+    assert.equal(r.anzahlEinnahmen, 3);
+    const arten = r.buchungen.filter(b => b.einnahme).map(b => b.kategorieDatei);
+    assert.deepEqual([...arten], ["Pikett", "Andere", "Rückerstattung"]);
+    A.zuordnen(r.buchungen, "");
+    const m = A.berechne(r.buchungen, ["Umbuchung"]).proMonat["2026-11"];
+    rappen(m.einnahmen, 350, "Pikett + Andere sind Einnahmen");
+    rappen(m.rueckerstattungen, 80);
+    rappen(m.ausgaben, 120, "Rückerstattung verringert die Ausgaben");
+  });
+});

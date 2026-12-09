@@ -11,6 +11,13 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 31, datum: "2026-12-09", neu: [
+        "Raiffeisen: Aufrundungen («inkl. Rundungsbetrag … zugunsten …») werden abgezogen und als Sparen gezählt.",
+        "Raiffeisen: Es gilt das Kaufdatum aus dem Text (wichtig am Monatswechsel), sonst die Valuta.",
+        "Bancomat-Bezüge sind neu eine Umbuchung «Bargeldreserve» – unter «Einstellungen und Daten» auf Ausgabe umstellbar.",
+      ],
+    },
+    {
       nummer: 30, datum: "2026-12-09", neu: [
         "Bank-Auszüge: Beim ersten Laden fragt die App, ob das Konto zu «Privat» oder «Gem. Konto» gehört (änderbar unter «Geladene Konten»).",
         "Überträge zwischen deinen geladenen Bank-Konten zählen automatisch als Umbuchung, nicht als Ausgabe oder Einnahme.",
