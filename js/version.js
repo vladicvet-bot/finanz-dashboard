@@ -11,6 +11,14 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 30, datum: "2026-12-09", neu: [
+        "Bank-Auszüge: Beim ersten Laden fragt die App, ob das Konto zu «Privat» oder «Gem. Konto» gehört (änderbar unter «Geladene Konten»).",
+        "Überträge zwischen deinen geladenen Bank-Konten zählen automatisch als Umbuchung, nicht als Ausgabe oder Einnahme.",
+        "Mehr Standard-Stichwörter für Umbuchungen, z.B. Depot, Krypto, Kinderkonto, Aufladung, Rechnungskonto.",
+        "Erneutes Laden desselben Auszugs ersetzt die Buchungen – die Meldung zeigt, wie viele.",
+      ],
+    },
+    {
       nummer: 29, datum: "2026-12-09", neu: [
         "«Aus deinem Sheet» ist übersichtlicher: Werte wie «Kreditkarte: Limite» stehen gruppiert unter einem Titel.",
         "Lange Bezeichnungen brechen um, die Beträge ragen nicht mehr über den Rand.",

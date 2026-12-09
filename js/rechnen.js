@@ -172,7 +172,7 @@
   // Standard-Regeln: "Stichwort, Stichwort => Kategorie". Die erste passende Zeile gewinnt.
   const STANDARD_REGELN = [
     "# Umbuchungen zuerst (zählen nicht als Einnahme/Ausgabe)",
-    "übertrag, kontoübertrag, sparkonto, säule 3a, vorsorgekonto, kreditkarte, kartenabrechnung => Umbuchung",
+    "übertrag, kontoübertrag, sparkonto, säule 3a, vorsorgekonto, kreditkarte, kartenabrechnung, gem. konto, gemeinsames konto, rechnungskonto, depot, krypto, kinderkonto, aufladung, top-up => Umbuchung",
     "lohn, gehalt, salär, salaire => Lohn",
     "miete, mietzins, nebenkosten => Wohnen",
     "css, helsana, swica, sanitas, concordia, visana, assura, groupe mutuel, kpt, atupri, sympany, krankenkasse => Krankenkasse",
@@ -234,8 +234,47 @@
   }
 
   // Setzt b.kategorie und b.zahlungsmittel (aus Datei, sonst aus Regeln)
+  // ---------- Import: Konto wählen, keine Doppelten ----------
+
+  /*
+   * Fügt die Buchungen eines Bank-Exports hinzu.
+   * - kontoName: gewähltes Konto («Privat», «Gem. Konto») oder leer = Name aus der Datei
+   * - Buchungen desselben Bank-Kontos im gleichen Zeitraum werden ersetzt (keine Doppelten).
+   *   Das Bank-Konto merkt sich jede Buchung in «kontoQuelle» (z.B. «Raiffeisen ···1234»).
+   */
+  function importErsetzen(alle, e, kontoName) {
+    const quelle = e.konto;
+    const neu = e.buchungen.map(b => ({ ...b, kontoQuelle: quelle, konto: kontoName || quelle }));
+    const rest = alle.filter(b => !(b.quelle !== "sheet" && (b.kontoQuelle || b.konto) === quelle
+      && b.datum >= e.von && b.datum <= e.bis));
+    return { buchungen: rest.concat(neu), ersetzt: alle.length - rest.length };
+  }
+
+  // Geld zwischen den eigenen geladenen Bank-Konten (im Text steht «···1234» eines
+  // anderen eigenen Kontos) ist eine Umbuchung, keine Ausgabe oder Einnahme.
+  function eigeneUebertraege(buchungen) {
+    const endungen = new Map();   // «1234» -> Bank-Konto
+    for (const b of buchungen) {
+      const id = b.kontoQuelle || b.konto || "";
+      const m = id.match(/···(\w{4})$/);
+      if (m) endungen.set(m[1], id);
+    }
+    let anzahl = 0;
+    for (const b of buchungen) {
+      b.eigenerUebertrag = false;
+      if (b.quelle === "sheet" || !endungen.size) continue;
+      const eigen = b.kontoQuelle || b.konto;
+      for (const m of String(b.beschreibung || "").matchAll(/···(\w{4})\b/g)) {
+        const ziel = endungen.get(m[1]);
+        if (ziel && ziel !== eigen) { b.eigenerUebertrag = true; anzahl++; break; }
+      }
+    }
+    return anzahl;
+  }
+
   function zuordnen(buchungen, regelText) {
     const regeln = leseRegeln(regelText);
+    eigeneUebertraege(buchungen);
     for (const b of buchungen) {
       migriere(b);
       b.kategorie = b.kategorieDatei || regelKategorie(b.beschreibung, regeln)
@@ -283,7 +322,7 @@
 
     for (const b of sortiert) {
       const pm = proMonat[monatVon(b.datum)];
-      b.umbuchung = !!b.transfer || istUmbuchung.has(b.kategorie.toLowerCase());
+      b.umbuchung = !!b.transfer || !!b.eigenerUebertrag || istUmbuchung.has(b.kategorie.toLowerCase());
       pm.buchungen.push(b);
       if (b.umbuchung) {
         if (b.sparen) { pm.sparen += b.ausgabe; continue; }
@@ -1023,7 +1062,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, ausArbeitsmappe, schwaerzen, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,

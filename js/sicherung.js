@@ -9,6 +9,7 @@
  *   - Fixkosten: Konto/Bereich, Name, Betrag, Rechnungsmonate, Kündigungen,
  *     Markierungen «Prüfen»/«Kündigen»
  *   - Vermögen: Art pro Konto, Verlauf-Filter, in der App erfasste Stände und Pikett
+ *   - Bank-Konten: zu welchem Konto («Privat», «Gem. Konto») ein Export gehört
  *
  * Diese Datei rechnet nur (kein Zugriff auf Seite oder Speicher) und wird
  * automatisch getestet (tests/sicherung.test.js).
@@ -29,6 +30,7 @@
     vmArt: "finanzDashboard.vmArt.v1",
     vmVerlauf: "finanzDashboard.vmVerlauf.v1",
     vermoegenLokal: "finanzDashboard.vermoegenLokal.v1",
+    kontoWahl: "finanzDashboard.kontoWahl.v1",
   };
 
   const istObjekt = x => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -94,6 +96,10 @@
       };
     }
     if (istObjekt(ein.vermoegenLokal)) inhalt.vermoegenLokal = vermoegenPruefen(ein.vermoegenLokal);
+    if (istObjekt(ein.kontoWahl)) {
+      inhalt.kontoWahl = {};
+      for (const [k, v] of Object.entries(ein.kontoWahl)) if (["Privat", "Gem. Konto", ""].includes(v)) inhalt.kontoWahl[kurz(k, 100)] = v;
+    }
 
     if (!Object.keys(inhalt).length) throw new SicherungsFehler("Die Sicherung ist leer.");
     return { app: APP, typ: TYP, version: obj.version, erstellt: typeof obj.erstellt === "string" ? obj.erstellt : "", inhalt };
@@ -170,12 +176,13 @@
   function zusammenfuehren(alt, neu) {
     const i = neu.inhalt;
     const r = {};
-    const z = { einstellungen: false, fixkosten: 0, markierungen: 0, artKonten: 0, vermoegen: 0, pikett: 0, uebersprungen: 0 };
+    const z = { einstellungen: false, fixkosten: 0, markierungen: 0, artKonten: 0, vermoegen: 0, pikett: 0, bankKonten: 0, uebersprungen: 0 };
     if (i.einstellungen) { r.einstellungen = { ...(alt.einstellungen || {}), ...i.einstellungen }; z.einstellungen = true; }
     if (i.fixZuordnung) { r.fixZuordnung = { ...(alt.fixZuordnung || {}), ...i.fixZuordnung }; z.fixkosten = Object.keys(i.fixZuordnung).length; }
     if (i.fixMarken) { r.fixMarken = { ...(alt.fixMarken || {}), ...i.fixMarken }; z.markierungen = Object.keys(i.fixMarken).length; }
     if (i.vmArt) { r.vmArt = { ...(alt.vmArt || {}), ...i.vmArt }; z.artKonten = Object.keys(i.vmArt).length; }
     if (i.vmVerlauf) r.vmVerlauf = { ...i.vmVerlauf };
+    if (i.kontoWahl) { r.kontoWahl = { ...(alt.kontoWahl || {}), ...i.kontoWahl }; z.bankKonten = Object.keys(i.kontoWahl).length; }
     if (i.vermoegenLokal) {
       const a = alt.vermoegenLokal || {};
       const eintraege = Array.isArray(a.eintraege) ? [...a.eintraege] : [];
@@ -210,6 +217,7 @@
       artKonten: n(inhalt.vmArt),
       vermoegen: Array.isArray(v.eintraege) ? v.eintraege.length : 0,
       pikett: Array.isArray(v.pikett) ? v.pikett.length : 0,
+      bankKonten: n(inhalt.kontoWahl),
     };
     z.leer = Object.values(z).every(x => x === 0);
     return z;

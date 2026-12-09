@@ -61,7 +61,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 29 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 30 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -165,6 +165,9 @@ Statt oder zusätzlich zum Haushaltsbuch kannst du die **CSV-Exporte deiner Bank
 - **Kategorien** werden aus dem Buchungstext erkannt, zum Beispiel «Coop» → Lebensmittel. Die Regeln kannst du unter «Einstellungen und Daten» anpassen. Dort siehst du auch die häufigsten Texte, die noch keine Kategorie haben.
 - **Umbuchungen** zwischen deinen eigenen Konten (Sparkonto, Kreditkarten-Rechnung) erkennen die Standard-Regeln als «Umbuchung». So zählt nichts doppelt.
 - **Eigene Regeln:** Die Standard-Regeln enthalten bewusst nur allgemeine Begriffe und keine Namen von bestimmten Banken, Karten oder Apps. Deine persönlichen Regeln (z.B. «Name deiner Karte oder App => Umbuchung») trägst du unter **«Einstellungen und Daten»** ein. Sie bleiben nur auf deinem Gerät und kommen nie ins Repository.
+- **Konto wählen:** Beim ersten Laden eines Bank-Exports fragt die App, ob das Konto zu **«Privat»** oder **«Gem. Konto»** gehört. Die Wahl wird nur auf dem Gerät gespeichert (und in der Sicherung). Ändern kannst du sie unter «Einstellungen und Daten» → «Geladene Konten».
+- **Umbuchungen zwischen eigenen Konten:** Steht im Buchungstext die Endung eines anderen geladenen Kontos (z.B. «···2222»), zählt die Buchung als Umbuchung. Weitere Umbuchungen erkennt die App an Stichwörtern wie Sparkonto, Säule 3a, Depot, Krypto, Kinderkonto, Aufladung, Rechnungskonto oder Kartenabrechnung. Die Stichwörter passt du in den Kategorie-Regeln an.
+- **Keine Doppelten:** Lädst du denselben Auszug nochmals, ersetzt er die Buchungen desselben Kontos im gleichen Zeitraum.
 - **Datenschutz:** Von der IBAN werden nur die letzten 4 Ziffern gespeichert, zum Beispiel «Raiffeisen ···1234». Stehen im Buchungstext eine IBAN oder eine Kartennummer, werden sie beim Einlesen ebenfalls auf die letzten 4 Ziffern gekürzt.
 - **Achtung:** Lade nicht dieselben Ausgaben doppelt, zum Beispiel das Haushaltsbuch **und** den Bank-Export für denselben Zeitraum. Das Dashboard warnt dich in diesem Fall.
 
@@ -256,11 +259,12 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 49` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 55` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
 - dass IBANs und Kartennummern im Buchungstext geschwärzt werden,
+- Bank-Auszüge: Konto wählen, erneuter Import ohne Doppelte, Überträge zwischen eigenen Konten als Umbuchung,
 - Fixkosten pro Monat und Fälligkeiten,
 - dass Umbuchungen und die Kreditkarten-Begleichung nicht als Ausgabe zählen,
 - «nicht mitzählen», den ignorierten Planwert Pikett,
