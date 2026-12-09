@@ -11,6 +11,13 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 29, datum: "2026-12-09", neu: [
+        "«Aus deinem Sheet» ist übersichtlicher: Werte wie «Kreditkarte: Limite» stehen gruppiert unter einem Titel.",
+        "Lange Bezeichnungen brechen um, die Beträge ragen nicht mehr über den Rand.",
+        "Die Auslastung der Kreditkarte wird in Prozent angezeigt, negative Differenzen rot.",
+      ],
+    },
+    {
       nummer: 28, datum: "2026-12-08", neu: [
         "Wiederherstellen: Die Rückfrage zeigt jetzt, was alles in der Sicherung steht.",
         "Enthält eine Sicherung keine Anpassungen, erklärt die App den Grund (Safari, Chrome und Home-Bildschirm haben je einen eigenen Speicher).",

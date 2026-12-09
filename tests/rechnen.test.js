@@ -448,3 +448,25 @@ describe("Rechnungs-Topf: Spalte «Über …»", () => {
     });
   }
 });
+
+describe("Kennzahlen aus dem Sheet anzeigen", () => {
+  const werte = [
+    { label: "Sparquote privat (vom Lohn)", wert: 0.12 },
+    { label: "Kreditkarte: Schulden", wert: 640 },
+    { label: "Kreditkarte: Auslastung", wert: 0.128 },
+    { label: "Topf A: Differenz", wert: -55.5 },
+    { label: "Tage bis Monatsende", wert: 10 },
+  ];
+  const g = A.kennzahlenGruppieren(werte);
+  test("«Gruppe: Wert» wird unter einem Titel zusammengefasst", () => {
+    assert.deepEqual([...g.map(x => x.titel)], ["", "Kreditkarte", "Topf A"]);
+    assert.deepEqual([...g[1].werte.map(w => w.label)], ["Schulden", "Auslastung"]);
+  });
+  test("Auslastung und Quote als Prozent, Tage als Anzahl, sonst CHF", () => {
+    const art = l => g.flatMap(x => x.werte).find(w => w.label === l).art;
+    assert.equal(art("Auslastung"), "prozent");
+    assert.equal(art("Sparquote privat (vom Lohn)"), "prozent");
+    assert.equal(art("Tage bis Monatsende"), "anzahl");
+    assert.equal(art("Schulden"), "chf");
+  });
+});
