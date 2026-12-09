@@ -109,7 +109,7 @@
     const wahl = speicherLesen(SPEICHER_KONTOWAHL) || {};
     if (e.konto in wahl) return Promise.resolve(wahl[e.konto]);
     const dlg = $("dlg-konto");
-    $("kw-info").textContent = `${dateiname}: Bank-Konto «${e.konto}», ${Format.datum(e.von)} – ${Format.datum(e.bis)}.`;
+    $("kw-info").textContent = `${dateiname}: ${e.istKarte ? "Kreditkarten-Auszug" : `Bank-Konto «${e.konto}»`}, ${Format.datum(e.von)} – ${Format.datum(e.bis)}.`;
     return new Promise(fertig => {
       dlg.addEventListener("close", () => {
         const w = KONTO_WAHLEN.includes(dlg.returnValue) ? dlg.returnValue : "";
