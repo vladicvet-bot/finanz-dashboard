@@ -28,6 +28,11 @@ Oben im Reiter **«Fixkosten»** (braucht dein Finanz-Excel mit dem Blatt «Fixk
 - **alle Posten, die teuersten zuerst**, pro Jahr gerechnet. Bei jedem Posten kannst du **«Prüfen»** oder **«Kündigen»** antippen. Oben siehst du dann sofort: *«Wenn du 2 Posten kündigst: + CHF … pro Jahr, Sparquote … → …»*. Die Markierungen bleiben nur auf deinem Gerät.
 - **Kündigung bestätigen:** Nach «Kündigen» erscheint «✓ Kündigung bestätigen» mit «Gilt ab» (Monat). Ab diesem Monat zählt der Posten nicht mehr – weder bei den Fixkosten, im Geldfluss noch im Kalender. Er steht dann ganz unten unter **«Gekündigt»** mit dem Betrag, den du pro Jahr sparst. Frühere Monate bleiben unverändert. «Rückgängig» holt ihn zurück.
 - **Name oder Betrag ändern (✎):** z.B. nach einem Anbieterwechsel. Der Posten zeigt dann «umbenannt (Excel: …)». Dein Excel bleibt unverändert; die Änderung gilt nur auf diesem Gerät. Leer lassen = wieder der Wert aus dem Excel.
+- **Abgleich mit deinen Auszügen:** Hast du Bank- oder Kreditkarten-Auszüge geladen, sucht die App darin deine Fixkosten. Eine Buchung passt, wenn ein Wort aus dem Posten-Namen (mind. 4 Buchstaben, z.B. «Miete») im Text steht und der Betrag zwischen der Hälfte und dem Doppelten liegt.
+  - Passende Buchungen zählen **nicht doppelt**: Die Fixkosten zählen schon jeden Monat, die Buchung nicht zusätzlich als variable Ausgabe.
+  - **Betrag geändert:** Weicht der Betrag ab, erscheint ein Hinweis «alt → neu».
+  - **Fehlt:** Fehlt in einem Monat, den der Auszug ganz abdeckt, eine erwartete Buchung, erscheint ein Hinweis. Das gilt nur für Posten, die schon einmal über dieses Konto bezahlt wurden. Bei jährlichen Rechnungen zählt auch der Monat davor oder danach. Gekündigte Posten werden nicht mehr erwartet.
+  - Wird ein Posten nicht erkannt: Benenne ihn mit ✎ so, dass ein Wort aus dem Buchungstext darin vorkommt.
 - **Rechnungsmonat ändern:** Bei Posten, die nicht monatlich sind, tippst du auf «fällig … ✎» und wählst die Monate, in denen die Rechnung kommt. Kalender, Vorschau und Rechnungs-Topf rechnen sofort damit. «Wie im Excel» stellt den ursprünglichen Wert wieder her.
 - **Konto und Bereich selbst zuordnen:** Bei jedem Posten kannst du das Konto (z.B. Privat oder Gem. Konto) und den Bereich ändern. Standard ist die Spalte «Konto» aus deinem Excel. Eigene Änderungen werden als «geändert» markiert und nur auf dem Gerät gespeichert.
 - **Kalender** der nächsten 12 Monate: wann welche Jahres- und Quartalsrechnungen kommen. Dazu ein Hinweis, welche Posten noch keine Fälligkeit haben.
@@ -61,7 +66,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 32 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 33 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -270,7 +275,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 72` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 78` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),
@@ -278,6 +283,7 @@ Die Tests prüfen:
 - Bank-Auszüge: Konto wählen, erneuter Import ohne Doppelte, Überträge zwischen eigenen Konten als Umbuchung,
 - Raiffeisen-Details: Aufrundung, Kaufdatum/Valuta, Bancomat, und die Arten Pikett, Andere und Rückerstattung im Blatt «Einnahmen»,
 - den Kreditkarten-CSV (ohne gespeicherte Kartennummer) und das Aufteilen von Sammel-Daueraufträgen,
+- den Abgleich der Fixkosten mit den Auszügen (keine Doppelzählung, geänderter Betrag, fehlende Buchung),
 - Fixkosten pro Monat und Fälligkeiten,
 - dass Umbuchungen und die Kreditkarten-Begleichung nicht als Ausgabe zählen,
 - «nicht mitzählen», den ignorierten Planwert Pikett,

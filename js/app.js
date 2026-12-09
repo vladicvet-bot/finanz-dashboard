@@ -264,6 +264,8 @@
     const fix = A.fixBuchungen(fixEff(), monate, { ...fixOptionen(), topfSicht });
     let alle = buchungen.concat(pikettBuchungen(buchungen), fix);
     A.zuordnen(alle, zustand.einst.regeln, { bargeldAlsAusgabe: !!zustand.einst.bargeldAlsAusgabe });
+    // Schritt 3: Fixkosten in den Auszügen erkennen (zählen nicht doppelt)
+    zustand.fixAbgleich = A.fixAbgleich(alle, fixEff(), fixOptionen());
     if (topfSicht) alle = alle.filter(b => b.konto === zustand.kontoFilter);
     if (!alle.length) alle = buchungen.concat(fix);
     if (!alle.length) {
@@ -396,6 +398,17 @@
   function warnungsliste() {
     const alle = window.Analyse.warnungen(zustand.daten, zustand.monat,
       { ...zustand.einst, topfSicht: zustand.kontoFilter !== "alle", topf: zustand.kontoFilter });
+    const ab = zustand.fixAbgleich;
+    if (ab) {
+      for (const x of ab.aenderungen.filter(x => x.monat === zustand.monat)) {
+        alle.push({ stufe: "warnung", titel: `Fixkosten «${x.posten}»: Betrag geändert`,
+          text: `Bisher ${Format.chf(x.erwartet)}, im Auszug vom ${Format.datum(x.datum)} ${Format.chf(x.betrag)} (${x.abweichung > 0 ? "+" : "−"}${Format.chf(Math.abs(x.abweichung))}).` });
+      }
+      for (const x of ab.fehlend.filter(x => x.monat === zustand.monat)) {
+        alle.push({ stufe: "warnung", titel: `Fixkosten «${x.posten}» fehlt`,
+          text: `Im Auszug ${x.konto} gibt es im ${Format.monat(x.monat)} keine passende Buchung (erwartet ${Format.chf(x.erwartet)}).` });
+      }
+    }
     const reihenfolge = { kritisch: 0, warnung: 1, gut: 2, info: 3 };
     alle.sort((a, b) => reihenfolge[a.stufe] - reihenfolge[b.stufe]);
     // höchstens 3 Hinweise zeigen – die wichtigsten zuerst
@@ -1199,6 +1212,27 @@ ${artWahl(k)}</td>
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
   }
 
+  // Abgleich der Fixkosten mit den geladenen Auszügen (Schritt 3)
+  function fixAbgleichKarte() {
+    const ab = zustand.fixAbgleich;
+    const karte = $("fx-abgleich-karte");
+    karte.hidden = !ab || !ab.treffer.length;
+    if (karte.hidden) return;
+    const neueste = [...ab.aenderungen].sort((a, b) => (a.datum < b.datum ? 1 : -1));
+    const geaendert = [];
+    const gesehen = new Set();
+    for (const x of neueste) if (!gesehen.has(x.schluessel)) { gesehen.add(x.schluessel); geaendert.push(x); }   // je Posten nur die neueste
+    const fehlend = [...ab.fehlend].sort((a, b) => (a.monat < b.monat ? 1 : -1)).slice(0, 12);
+    const posten = new Set(ab.treffer.map(t => t.schluessel)).size;
+    $("fx-abgleich-info").textContent = `${ab.treffer.length} ${ab.treffer.length === 1 ? "Buchung" : "Buchungen"} aus deinen Auszügen passen zu ${posten} ${posten === 1 ? "Posten" : "Posten"}. Sie zählen als Fixkosten, nicht zusätzlich als variable Ausgabe.`;
+    $("fx-abgleich").innerHTML =
+      (geaendert.length ? `<h3 class="unter-titel">Betrag geändert</h3><ul class="kurzliste">${geaendert.map(x =>
+        `<li><span>${esc(x.posten)} · ${Format.datum(x.datum)}</span><span>${Format.chf(x.erwartet)} → <strong>${Format.chf(x.betrag)}</strong></span></li>`).join("")}</ul>` : "")
+      + (fehlend.length ? `<h3 class="unter-titel">Fehlt im Auszug</h3><ul class="kurzliste">${fehlend.map(x =>
+        `<li><span>${esc(x.posten)} · ${Format.monat(x.monat)}</span><span>${Format.chf(x.erwartet)}</span></li>`).join("")}</ul>` : "")
+      + (!geaendert.length && !fehlend.length ? `<p class="hinweis">Alles wie erwartet: keine geänderten Beträge, nichts fehlt.</p>` : "");
+  }
+
   function fixkostenAnsicht() {
     const A = window.Analyse;
     const opt = fixOptionen();
@@ -1327,6 +1361,7 @@ ${artWahl(k)}</td>
     $("fx-alle").hidden = posten.length <= 10;
     // Gekündigte Posten
     $("fx-gekuendigt-karte").hidden = !gekuendigt.length;
+    fixAbgleichKarte();
     $("fx-gekuendigt-summe").textContent = gekuendigt.length
       ? `${gekuendigt.length} Posten · + ${Format.chf(gekuendigtJahr)} pro Jahr gespart` : "";
     $("fx-gekuendigt").innerHTML = gekuendigt.sort((a, b) => b.jahr - a.jahr).map(f => `

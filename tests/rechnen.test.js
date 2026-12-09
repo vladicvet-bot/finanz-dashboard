@@ -699,3 +699,66 @@ describe("Sammel-Dauerauftrag aufteilen (Text erfunden)", () => {
     assert.equal(A.dauerauftragAufteilen("Laden Muster", 20), null);
   });
 });
+
+// =====================================================================
+describe("Schritt 3: Fixkosten in den Auszügen erkennen (erfunden)", () => {
+  const fix = A.ausArbeitsmappe([{ name: "Fixkosten", zeilen: [
+    ["Posten", "Gruppe", "Rhythmus", "Betrag CHF", "Konto", "Fällig"],
+    ["Miete Wohnung", "Wohnen", "monatlich", 1500, "Gem. Konto", ""],
+    ["Handy Abo", "Telefon", "monatlich", 30, "Privat", ""],
+    ["Hausrat Versicherung", "Versicherungen", "jährlich", 240, "Gem. Konto", "Apr"],
+    ["Zeitung", "Abos", "monatlich", 25, "Privat", ""],
+  ] }]).fixkosten;
+  const bank = (datum, text, betrag, konto = "Bank ···1111") =>
+    ({ datum, beschreibung: text, einnahme: 0, ausgabe: betrag, konto: "Gem. Konto", kontoQuelle: konto, saldo: null });
+  const auszug = () => [
+    bank("2026-03-01", "Muster Immobilien Miete März", 1500),
+    bank("2026-03-15", "Supermarkt", 100),
+    bank("2026-04-01", "Muster Immobilien Miete April", 1550),
+    bank("2026-04-10", "Hausrat Muster Versicherungs AG", 240),
+    bank("2026-04-20", "Mietwagen Ferien", 90),          // «Miete»? nein: Betrag passt nicht
+    bank("2026-05-28", "Supermarkt", 50),                 // Mai: Miete fehlt
+  ];
+
+  test("passende Buchungen werden erkannt, andere nicht", () => {
+    const liste = auszug();
+    const r = A.fixAbgleich(liste, fix);
+    assert.deepEqual([...liste.map(b => b.fixPosten ? b.fixPosten.split("|")[0] : null)],
+      ["Miete Wohnung", null, "Miete Wohnung", "Hausrat Versicherung", null, null]);
+    assert.equal(r.treffer.length, 3);
+  });
+
+  test("abweichender Betrag gibt einen Hinweis alt vs. neu", () => {
+    const r = A.fixAbgleich(auszug(), fix);
+    assert.equal(r.aenderungen.length, 1);
+    assert.equal(r.aenderungen[0].posten, "Miete Wohnung");
+    assert.equal(r.aenderungen[0].erwartet, 1500);
+    assert.equal(r.aenderungen[0].betrag, 1550);
+    assert.equal(r.aenderungen[0].abweichung, 50);
+  });
+
+  test("fehlende Buchung im ganz abgedeckten Monat gibt einen Hinweis", () => {
+    const r = A.fixAbgleich(auszug(), fix);
+    assert.deepEqual([...r.fehlend.map(f => `${f.monat} ${f.posten}`)], ["2026-05 Miete Wohnung"]);
+  });
+
+  test("keine Hinweise für Posten, die nie über das Konto bezahlt wurden (z.B. Zeitung)", () => {
+    const r = A.fixAbgleich(auszug(), fix);
+    assert.ok(!r.fehlend.some(f => f.posten === "Zeitung" || f.posten === "Handy Abo"));
+  });
+
+  test("gekündigter Posten wird ab dem Kündigungsmonat nicht mehr erwartet", () => {
+    const gek = fix.map(f => f.posten === "Miete Wohnung" ? { ...f, gekuendigtAb: "2026-05" } : f);
+    assert.equal(A.fixAbgleich(auszug(), gek).fehlend.length, 0);
+  });
+
+  test("erkannte Fixkosten zählen nicht doppelt", () => {
+    const liste = auszug().concat(A.fixBuchungen(fix, ["2026-03"], {}));
+    A.zuordnen(liste, "");
+    A.fixAbgleich(liste, fix);
+    const m = A.berechne(liste, ["Umbuchung"]).proMonat["2026-03"];
+    // Fixkosten März (pro Monat): 1500 + 30 + 20 + 25 = 1575; dazu nur der Supermarkt variabel
+    rappen(m.ausgaben, 1575 + 100);
+    rappen(m.fixGedeckt, 1500);
+  });
+});
