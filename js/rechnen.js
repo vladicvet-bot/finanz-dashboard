@@ -530,7 +530,7 @@
           : hr.art === "Einnahme" ? (hr.kategorie || "Sonstige Einnahmen")
           : hr.art === "Umbuchung" ? "Umbuchung"
           : hr.art === "Nicht mitzählen" ? "Nicht mitzählen"
-          : (hr.kategorie || "Fixkosten");
+          : "Fixkosten";   // der Posten selbst steht in b.fixRegel
         b.zahlungsmittel = b.zahlungsmittelDatei || erkenneZahlungsmittel(b.beschreibung) || (b.konto === "Haushaltsbuch" ? "Unbekannt" : b.konto);
         continue;
       }
@@ -575,7 +575,7 @@
       proMonat[m] = {
         monat: m, einnahmen: 0, ausgaben: 0, nachKategorie: {}, einnahmenNachKategorie: {},
         nachZahlungsmittel: {}, buchungen: [], saldoEnde: null, umbuchungRaus: 0, umbuchungRein: 0,
-        sparen: 0, fixAusgaben: 0, fixGedeckt: 0, variabelNachKategorie: {}, variabelNachKonto: {}, rueckerstattungen: 0,
+        sparen: 0, fixAusgaben: 0, fixGedeckt: 0, nachKonto: {}, variabelNachKategorie: {}, variabelNachKonto: {}, rueckerstattungen: 0,
       };
       if (m === letzter || monate.length > 600) break;
     }
@@ -599,10 +599,14 @@
       if (b.einnahme && /rückerstatt|rueckerstatt|erstattung|retoure/i.test(b.kategorie)) {
         pm.rueckerstattungen += b.einnahme;
         pm.ausgaben -= b.einnahme;
+        (pm.nachKonto[b.konto] ||= { einnahmen: 0, fix: 0, variabel: 0 }).variabel -= b.einnahme;
         continue;
       }
       pm.einnahmen += b.einnahme;
       pm.ausgaben += b.ausgabe;
+      const k = pm.nachKonto[b.konto] ||= { einnahmen: 0, fix: 0, variabel: 0 };
+      k.einnahmen += b.einnahme;
+      if (b.fix) k.fix += b.ausgabe; else k.variabel += b.ausgabe;
       if (b.ausgabe) {
         summiere(pm.nachKategorie, b.kategorie, b.ausgabe);
         if (b.fix) pm.fixAusgaben += b.ausgabe;
@@ -1287,6 +1291,79 @@
     return { treffer, aenderungen, fehlend };
   }
 
+  // ---------- Export «Monatssumme für Claude» (Schritt 5) ----------
+  /*
+   * Markdown mit den Summen eines Monats: Überblick, je Topf (Konto), Ausgaben je
+   * Kategorie (fix/variabel), Einnahmen je Art. Bewusst OHNE Einzelbuchungen,
+   * Händlernamen, IBAN oder Kontonummern (Endungen «···1234» werden entfernt).
+   */
+  function monatssumme(daten, monat, opt = {}) {
+    const pm = daten && daten.proMonat[monat];
+    if (!pm) return "";
+    const chf = v => {
+      const n = Math.round((v || 0) * 100) / 100;
+      const [g, d] = Math.abs(n).toFixed(2).split(".");
+      return `${n < 0 ? "−" : ""}${g.replace(/\B(?=(\d{3})+(?!\d))/g, "'")}.${d}`;
+    };
+    const proz = v => (v == null || !isFinite(v) ? "–" : `${(v * 100).toFixed(1)} %`);
+    const ohneNummer = k => String(k).replace(/\s*···\w{4}/g, "").trim() || "Konto";
+    const zelle = t => String(t).replace(/\|/g, "/");
+    const [j, mo] = monat.split("-");
+    const MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+    const z = [];
+    z.push(`# Monatssumme ${MONATE[+mo - 1]} ${j}`, "");
+    z.push(`Erstellt${opt.erstellt ? ` am ${opt.erstellt}` : ""} mit dem Finanz-Dashboard${opt.ansicht ? ` · Ansicht: ${zelle(opt.ansicht)}` : ""}. `
+      + "Nur Summen in CHF – ohne Einzelbuchungen, Händlernamen oder Kontonummern.", "");
+
+    const variabel = pm.ausgaben - pm.fixAusgaben;   // nach Abzug der Rückerstattungen
+    z.push("## Überblick", "", "| Posten | CHF |", "|---|---:|");
+    z.push(`| Einnahmen | ${chf(pm.einnahmen)} |`);
+    z.push(`| Ausgaben total | ${chf(pm.ausgaben)} |`);
+    z.push(`| davon Fixkosten | ${chf(pm.fixAusgaben)} |`);
+    z.push(`| davon variabel | ${chf(variabel)} |`);
+    if (pm.rueckerstattungen) z.push(`| Rückerstattungen (bei variabel schon abgezogen) | ${chf(pm.rueckerstattungen)} |`);
+    z.push(`| Übrig (Einnahmen − Ausgaben) | ${chf(pm.einnahmen - pm.ausgaben)} |`);
+    z.push(`| Sparquote | ${proz(pm.einnahmen > 0 ? (pm.einnahmen - pm.ausgaben) / pm.einnahmen : null)} |`);
+    z.push(`| Sparen (Sparkonto, Säule 3a, Aufrundung …) | ${chf(pm.sparen)} |`);
+    z.push(`| Umbuchungen raus | ${chf(pm.umbuchungRaus)} |`);
+    z.push(`| Umbuchungen rein | ${chf(pm.umbuchungRein)} |`);
+    if (pm.fixGedeckt) z.push(`| In Auszügen erkannte Fixkosten (nicht doppelt gezählt) | ${chf(pm.fixGedeckt)} |`);
+    z.push("");
+
+    const konten = Object.entries(pm.nachKonto || {}).filter(([, k]) => k.einnahmen || k.fix || k.variabel);
+    if (konten.length) {
+      const zusammen = {};
+      for (const [name, k] of konten) {
+        const t = zusammen[ohneNummer(name)] ||= { einnahmen: 0, fix: 0, variabel: 0 };
+        t.einnahmen += k.einnahmen; t.fix += k.fix; t.variabel += k.variabel;
+      }
+      z.push("## Je Topf", "", "| Topf | Einnahmen | Fixkosten | Variabel | Ausgaben total |", "|---|---:|---:|---:|---:|");
+      for (const [name, k] of Object.entries(zusammen).sort((a, b) => a[0].localeCompare(b[0], "de"))) {
+        z.push(`| ${zelle(name)} | ${chf(k.einnahmen)} | ${chf(k.fix)} | ${chf(k.variabel)} | ${chf(k.fix + k.variabel)} |`);
+      }
+      z.push("");
+    }
+
+    const kat = Object.entries(pm.nachKategorie).sort((a, b) => b[1] - a[1]);
+    if (kat.length) {
+      const total = kat.reduce((a, [, v]) => a + v, 0);
+      z.push("## Ausgaben je Kategorie", "", "| Kategorie | CHF | davon fix | davon variabel | Anteil |", "|---|---:|---:|---:|---:|");
+      for (const [name, v] of kat) {
+        const va = pm.variabelNachKategorie[name] || 0;
+        z.push(`| ${zelle(name)} | ${chf(v)} | ${chf(v - va)} | ${chf(va)} | ${proz(total ? v / total : null)} |`);
+      }
+      z.push("");
+    }
+
+    const ein = Object.entries(pm.einnahmenNachKategorie).sort((a, b) => b[1] - a[1]);
+    if (ein.length) {
+      z.push("## Einnahmen je Art", "", "| Art | CHF |", "|---|---:|");
+      for (const [name, v] of ein) z.push(`| ${zelle(name)} | ${chf(v)} |`);
+      z.push("");
+    }
+    return z.join("\n");
+  }
+
   // Zusammenfassung der Fixkosten pro Monat (für die Fixkosten-Karte)
   function fixUebersicht(fixkosten, opt = {}) {
     const r = { nachGruppe: {}, einnahmen: 0, intern: 0, sparen: 0, ruecklagen: 0, transfer: 0, ignoriert: 0, ohneFaellig: 0 };
@@ -1404,7 +1481,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, monatssumme, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,

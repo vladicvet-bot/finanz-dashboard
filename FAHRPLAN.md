@@ -23,7 +23,7 @@ Hier stehen bewusst **keine Namen von Banken, Karten, Apps oder Firmen**, die ta
 | **2 – Weitere Auszüge** | Zweites Bankkonto (gleiches CSV-Format) und Kreditkarten-Auszug (erst nach einer Vorlage). Beim Import wird pro Datei das Konto gewählt («Privat» / «Gem. Konto»). Eine Kartenbuchung ist eine Ausgabe, die Sammelzahlung an die Karte eine Umbuchung. Umbuchungs-Stichwörter sind anpassbar. Ein erneuter Import ersetzt den gleichen Zeitraum, es entstehen keine doppelten Buchungen. Dazu wird geklärt, warum die Haupt-Excel «0 Einnahmen» zeigt (Spaltennamen ohne Beträge). | ✅ erledigt (Version 30 und 32). «0 Einnahmen»: Die Spalten werden korrekt erkannt (Test). Falls es weiter auftritt, die Datei neu laden und melden. |
 | **3 – Fixkosten erkennen** | Passende Buchungen zählen nicht doppelt als variable Ausgabe. Es gibt einen Hinweis, wenn sich der Betrag ändert (alt / neu) und wenn eine erwartete Buchung fehlt. | ✅ erledigt (Version 33) |
 | **4 – Händler-Regeln importieren** | Regeln per Einfügen übernehmen (`Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz`). Vorher gibt es eine Vorschau, nichts wird stillschweigend überschrieben. Export im selben Format. | ✅ erledigt (Version 34) |
-| **5 – Export «Monatssumme für Claude»** | Summen je Kategorie und Topf, Einnahmen, Umbuchungen und Fixkosten, als Text und als `.md`. Ohne IBAN, Einzelbuchungen oder Händlernamen. | offen |
+| **5 – Export «Monatssumme für Claude»** | Summen je Kategorie und Topf, Einnahmen, Umbuchungen und Fixkosten, als Text und als `.md`. Ohne IBAN, Einzelbuchungen oder Händlernamen. | ✅ erledigt (Version 35) |
 
 ### Zusatz
 

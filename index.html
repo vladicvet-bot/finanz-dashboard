@@ -264,6 +264,13 @@
           </details>
         </article>
 
+        <!-- Monatssumme für Claude (nur Summen, keine Einzelbuchungen) -->
+        <article class="karte breit" id="karte-monatssumme">
+          <h2>Monatssumme für Claude</h2>
+          <p class="klein-hinweis">Fasst den gewählten Monat als Text zusammen: Summen je Kategorie und je Topf, Einnahmen, Umbuchungen, Fixkosten. Ohne IBAN, ohne Einzelbuchungen, ohne Händlernamen – zum Einfügen in einen Chat.</p>
+          <button class="knopf knopf-primaer knopf-klein" type="button" id="ms-oeffnen">Monatssumme erstellen</button>
+        </article>
+
         <article class="karte breit">
           <details class="einstellungen">
             <summary><h2>Einstellungen und Daten</h2></summary>
@@ -537,6 +544,23 @@
             <button class="knopf" type="button" data-schliessen>Abbrechen</button>
             <button class="knopf knopf-primaer" type="submit">Einfügen</button>
           </div>
+        </form>
+      </dialog>
+
+      <!-- Monatssumme für Claude -->
+      <dialog class="dialog" id="dlg-monatssumme" aria-labelledby="ms-titel">
+        <form method="dialog">
+          <div class="dialog-kopf">
+            <h2 id="ms-titel">Monatssumme</h2>
+            <button class="knopf knopf-icon" type="button" data-schliessen aria-label="Schliessen">✕</button>
+          </div>
+          <p class="klein-hinweis" id="ms-info"></p>
+          <textarea id="ms-text" rows="14" readonly spellcheck="false" aria-label="Monatssumme als Text"></textarea>
+          <div class="knopf-reihe">
+            <button class="knopf knopf-klein" type="button" data-kopiere="ms-text">Kopieren</button>
+            <button class="knopf knopf-klein" type="button" id="ms-speichern">Als .md speichern</button>
+          </div>
+          <div class="dialog-fuss"><button class="knopf knopf-primaer" type="button" data-schliessen>Fertig</button></div>
         </form>
       </dialog>
 

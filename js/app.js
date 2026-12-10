@@ -348,7 +348,7 @@
     // Übersicht ohne Einnahmen/Ausgaben: Hinweis statt leerer Nullen
     const leer = nurVermoegenGeladen();
     $("uebersicht-leer").hidden = !leer;
-    for (const id of ["kacheln", "karte-fluss", "karte-gruppen", "spalte-budget-beachten"]) $(id).hidden = leer;
+    for (const id of ["kacheln", "karte-fluss", "karte-gruppen", "spalte-budget-beachten", "karte-monatssumme"]) $(id).hidden = leer;
     $("datei-text").textContent = "Datei hinzufügen";
     kontenListe();
     offeneBuchungen();
@@ -1897,7 +1897,7 @@ ${artWahl(k)}</td>
       const feld = $(kop.dataset.kopiere);
       inZwischenablage(feld.value, feld).then(ok => {
         kop.textContent = ok ? "Kopiert ✓" : "Bitte Text markieren und kopieren";
-        if (ok && zustand.kopierListe) {
+        if (ok && zustand.kopierListe && kop.dataset.kopiere.startsWith("kop-")) {
           markiereKopiert(kop.dataset.kopiere === "kop-pikett" ? zustand.kopierListe.pikett : zustand.kopierListe.eintraege);
         }
       });
@@ -2168,6 +2168,33 @@ ${artWahl(k)}</td>
     if (zustand.buchungen.length) setzeBuchungen(zustand.buchungen, false);
     melde(`✓ ${n} neue und ${g} geänderte Händler-Regeln übernommen.`);
   });
+  // ---------- Monatssumme für Claude ----------
+  function zeigeMonatssumme() {
+    const m = zustand.monat;
+    if (!zustand.daten || !m || !zustand.daten.proMonat[m]) { melde("Für diesen Monat gibt es noch keine Buchungen."); return; }
+    const ansicht = zustand.kontoFilter !== "alle" ? `nur ${zustand.kontoFilter.replace(/\s*···\w{4}/g, "")}` : "";
+    const text = window.Analyse.monatssumme(zustand.daten, m, {
+      erstellt: new Date().toLocaleDateString("de-CH"), ansicht,
+    });
+    $("ms-text").value = text;
+    $("ms-info").textContent = "Nur Summen – keine Einzelbuchungen, Händlernamen oder Kontonummern. "
+      + "Kopieren und in den Chat einfügen, oder als .md-Datei auf dem Gerät speichern.";
+    const knopf = $("dlg-monatssumme").querySelector("[data-kopiere]");
+    knopf.textContent = "Kopieren";
+    $("dlg-monatssumme").showModal();
+  }
+  $("ms-oeffnen").addEventListener("click", zeigeMonatssumme);
+  $("ms-speichern").addEventListener("click", () => {
+    const text = $("ms-text").value;
+    if (!text) return;
+    const url = URL.createObjectURL(new Blob([text], { type: "text/markdown;charset=utf-8" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `monatssumme-${zustand.monat}.md`; a.hidden = true;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    melde(`✓ «monatssumme-${zustand.monat}.md» gespeichert (nur auf diesem Gerät).`);
+  });
+
   $("hr-export").addEventListener("click", () => {
     const regeln = haendlerRegeln();
     if (!regeln.length) { melde("Es gibt noch keine eigenen Regeln zum Exportieren."); return; }
