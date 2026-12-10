@@ -11,6 +11,14 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 35, datum: "2026-12-10", neu: [
+        "Neu in der Übersicht: «Monatssumme für Claude» fasst den gewählten Monat als Text zusammen.",
+        "Enthält Summen je Kategorie und je Topf (z.B. Privat / Gem. Konto), Einnahmen, Umbuchungen, Sparen und Fixkosten.",
+        "Ohne IBAN, ohne Kontonummern, ohne Einzelbuchungen und ohne Händlernamen.",
+        "Zum Kopieren in einen Chat oder als .md-Datei auf dem Gerät speichern.",
+      ],
+    },
+    {
       nummer: 34, datum: "2026-12-09", neu: [
         "Eigene Händler-Regeln: per Einfügen importieren (Stichwort;Art;Kategorie;Ausser wenn enthält;Betrag bis;Notiz).",
         "Vorschau vor dem Übernehmen: neue, geänderte, doppelte und ungültige Zeilen – ungültige werden nicht übernommen.",

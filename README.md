@@ -66,7 +66,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 34 vom 09.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 35 vom 10.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -144,6 +144,18 @@ Damit zeigt das Dashboard zusätzlich:
 Das Dashboard verbindet sich bewusst **nicht** mit Google, so bleibt die Netzwerk-Sperre bestehen. Für neue Zahlen lädst du die Datei einfach erneut. Sie ersetzt die Buchungen im gleichen Zeitraum.
 
 **Geschäftliches ausblenden:** Unter «Einstellungen und Daten → nicht mitzählen» trägst du die Kategorie oder Gruppe ein, zum Beispiel deinen Firmennamen. Diese Angabe bleibt nur auf deinem Gerät.
+
+## Monatssumme für Claude
+
+In der Übersicht unten gibt es die Karte **«Monatssumme für Claude»**. Ein Tipp auf **«Monatssumme erstellen»** fasst den oben gewählten Monat als Text (Markdown) zusammen:
+
+- **Überblick:** Einnahmen, Ausgaben total, davon Fixkosten und variabel, Rückerstattungen, Übrig, Sparquote, Sparen, Umbuchungen raus/rein.
+- **Je Topf:** pro Konto bzw. Topf (z.B. Privat / Gem. Konto) Einnahmen, Fixkosten und variable Ausgaben.
+- **Ausgaben je Kategorie** mit Anteil fix/variabel und **Einnahmen je Art**.
+
+Bewusst **nicht** enthalten: IBAN, Kontonummern (Endungen wie «···1234» werden entfernt), Einzelbuchungen, Buchungstexte und Händlernamen. Buchungen mit der Art «Nicht mitzählen» fehlen wie überall. Hast du oben ein einzelnes Konto gewählt, gilt die Summe nur für dieses Konto.
+
+Mit **«Kopieren»** kommt der Text in die Zwischenablage, zum Einfügen in einen Chat. **«Als .md speichern»** legt die Datei `monatssumme-JJJJ-MM.md` auf deinem Gerät ab. Es wird nichts hochgeladen. Die Datei bitte nicht ins Repository legen.
 
 ## Eigene Händler-Regeln
 
@@ -303,7 +315,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 87` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 90` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),

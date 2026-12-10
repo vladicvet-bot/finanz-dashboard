@@ -582,6 +582,7 @@ textarea {
 .dialog-kopf h2 { font-size: 1.125rem; }
 .dialog-fuss { display: flex; justify-content: flex-end; gap: 10px; position: sticky; bottom: -18px; background: var(--flaeche); padding: 10px 0 0; border-top: 1px solid var(--linie); }
 .dialog textarea { margin: 0; }
+.dialog form > textarea, .dialog form > div > textarea { width: auto; align-self: stretch; }
 .meldung-inline { margin: 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--kritisch) 10%, var(--flaeche)); border-left: 4px solid var(--kritisch); font-size: 0.875rem; }
 input[type="date"] { font: inherit; font-size: 16px; color: var(--text); background: var(--flaeche); border: 1px solid var(--rand); border-radius: 10px; min-height: 44px; padding: 0 12px; }
 
@@ -625,7 +626,8 @@ input[type="date"] { font: inherit; font-size: 16px; color: var(--text); backgro
 .dialog .dialog-mitte, #form-erfassung { overflow: hidden; }
 #form-erfassung > .erf-liste { overflow: visible; }
 .dialog form { overflow-y: auto; }
-#form-erfassung, #form-import, #dlg-kopieren form { overflow-y: auto; }
+#form-erfassung, #form-import, #dlg-kopieren form, #dlg-monatssumme form { overflow-y: auto; }
+#ms-text { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .8rem; }
 .dialog-kopf { position: sticky; top: 0; background: var(--flaeche); z-index: 2; }
 .dialog-fuss { position: sticky; bottom: 0; background: var(--flaeche); z-index: 2; }
 

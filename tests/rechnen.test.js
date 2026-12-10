@@ -859,3 +859,65 @@ describe("Schritt 4: eigene Händler-Regeln (alle Regeln erfunden)", () => {
     assert.equal(r.buchungen[1].beschreibung, "Aufrundung zugunsten Mitglieder Sparkonto");
   });
 });
+
+describe("Schritt 5: Monatssumme für Claude (Buchungen erfunden)", () => {
+  const b = (datum, text, ein, aus, konto, extra = {}) => ({
+    datum, beschreibung: text, einnahme: ein, ausgabe: aus, konto, kontoQuelle: `Testbank ···${konto === "Privat" ? "1111" : "2222"}`,
+    zahlungsmittel: "Karte", ...extra,
+  });
+  function daten() {
+    const liste = [
+      b("2026-11-02", "Lohn Musterfirma AG", 6000, 0, "Privat", { kategorieDatei: "Lohn" }),
+      b("2026-11-05", "Mustermarkt Filiale Testdorf", 0, 120.4, "Privat", { kategorieDatei: "Lebensmittel" }),
+      b("2026-11-06", "Beispiel-Laden IBAN CH93 0076 2011 6238 5295 7", 0, 80, "Gem. Konto", { kategorieDatei: "Haushalt" }),
+      b("2026-11-08", "Gutschrift Retoure Beispiel-Laden", 30, 0, "Gem. Konto", { kategorieDatei: "Rückerstattung" }),
+      b("2026-11-10", "Übertrag auf Sparkonto", 0, 500, "Privat", { kategorieDatei: "Sparen", transfer: true, sparen: true }),
+      b("2026-11-12", "Übertrag an Gem. Konto ···2222", 0, 1000, "Privat", { kategorieDatei: "Umbuchung", transfer: true }),
+      b("2026-11-12", "Übertrag von Privat ···1111", 1000, 0, "Gem. Konto", { kategorieDatei: "Umbuchung", transfer: true }),
+      b("2026-11-01", "Miete", 0, 1800, "Gem. Konto", { kategorieDatei: "Wohnen", fix: true }),
+    ].map((x, i) => ({ nr: i, kategorie: x.kategorieDatei, quelle: "bank", ...x }));
+    return A.berechne(liste, ["Umbuchung"]);
+  }
+
+  test("Summen: Überblick, je Topf, je Kategorie, Einnahmen", () => {
+    const d = daten();
+    const pm = d.proMonat["2026-11"];
+    rappen(pm.einnahmen, 6000);
+    rappen(pm.ausgaben, 120.4 + 80 + 1800 - 30);
+    const md = A.monatssumme(d, "2026-11", { erstellt: "10.12.2026" });
+    assert.match(md, /^# Monatssumme November 2026/);
+    assert.match(md, /\| Einnahmen \| 6'000\.00 \|/);
+    assert.match(md, /\| Ausgaben total \| 1'970\.40 \|/);
+    assert.match(md, /\| davon Fixkosten \| 1'800\.00 \|/);
+    assert.match(md, /\| davon variabel \| 170\.40 \|/);
+    assert.match(md, /\| Rückerstattungen .*\| 30\.00 \|/);
+    assert.match(md, /\| Sparen .*\| 500\.00 \|/);
+    assert.match(md, /\| Umbuchungen raus \| 1'000\.00 \|/);
+    assert.match(md, /\| Umbuchungen rein \| 1'000\.00 \|/);
+    // Je Topf: Gem. Konto = Miete fix 1800, variabel 80 − 30 Rückerstattung
+    assert.match(md, /\| Gem\. Konto \| 0\.00 \| 1'800\.00 \| 50\.00 \| 1'850\.00 \|/);
+    assert.match(md, /\| Privat \| 6'000\.00 \| 0\.00 \| 120\.40 \| 120\.40 \|/);
+    assert.match(md, /\| Wohnen \| 1'800\.00 \| 1'800\.00 \| 0\.00 \|/);
+    assert.match(md, /## Einnahmen je Art[\s\S]*\| Lohn \| 6'000\.00 \|/);
+  });
+
+  test("Datenschutz: keine Buchungstexte, Händler, IBAN oder Kontonummern", () => {
+    const d = daten();
+    // Kontoname mit Endung wie beim Import «Name aus der Datei»
+    for (const x of d.proMonat["2026-11"].buchungen) if (x.konto === "Privat") x.konto = "Testbank ···1111";
+    const md = A.monatssumme(A.berechne(d.proMonat["2026-11"].buchungen, ["Umbuchung"]), "2026-11");
+    assert.doesNotMatch(md, /Mustermarkt|Musterfirma|Beispiel-Laden|Testdorf|Retoure|Übertrag/);
+    assert.doesNotMatch(md, /CH\d{2}|\d{4} \d{4}|···|1111|2222/);
+    assert.match(md, /\| Testbank \|/);
+  });
+
+  test("«Nicht mitzählen» und unbekannter Monat", () => {
+    const d = daten();
+    const liste = [...d.proMonat["2026-11"].buchungen,
+      { nr: 99, datum: "2026-11-20", beschreibung: "Geschäft", einnahme: 0, ausgabe: 999, konto: "Privat", kategorie: "Nicht mitzählen", regelArt: "Nicht mitzählen", zahlungsmittel: "Karte" }];
+    const md = A.monatssumme(A.berechne(liste, ["Umbuchung"]), "2026-11");
+    assert.match(md, /\| Ausgaben total \| 1'970\.40 \|/);
+    assert.doesNotMatch(md, /999/);
+    assert.equal(A.monatssumme(d, "2030-01"), "");
+  });
+});
