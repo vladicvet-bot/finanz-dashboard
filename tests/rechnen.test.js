@@ -1017,3 +1017,63 @@ describe("Schritt 10a: Rangliste und Jahresvergleich (erfunden)", () => {
     rappen(alle.zeilen.find(z => z.kategorie === "Wohnen").total, 6000);
   });
 });
+
+describe("Schritt 10b: Quittung und Screenshot auslesen (alle Texte erfunden)", () => {
+  test("Geldsendung: Betrag, Datum, Twint – Name und IBAN-Rest werden nicht übernommen", () => {
+    const r = A.belegLesen("14:14 il 56 GC?\n\nDetails\n\nCHF 37.50\n\ngesendet\n\n02.11.2026, 19:40\n\nGeldsendung an\nErika Beispiel\nKONTO\nKonto\nCHXXXXXXXXXXXXXXX1234");
+    assert.equal(r.betrag, 37.5);
+    assert.equal(r.datum, "2026-11-02");
+    assert.equal(r.zeit, "19:40");
+    assert.equal(r.zahlungsmittel, "Twint");
+    assert.equal(r.geschaeft, "Twint-Geldsendung");
+    assert.equal(r.einnahme, false);
+    assert.doesNotMatch(JSON.stringify(r), /Erika|1234/);
+  });
+
+  test("Zahlung im Geschäft: «Total: –…», Datum mit 2-stelligem Jahr, Geschäftsname", () => {
+    const r = A.belegLesen("14:23 „56€\n< Details\nBeispiel Schifffahrt AG\nDetails\n14.09.26, 16:25\nTransaktions-Nr.: a1b2c3d4-0000-4aaa\nOrder ID: 0f0f0f0f-1111-4bbb\nTotal: —87.40\nKonto\nCHXXXXXXXXXXXXXXX1234\n(cHF) Diesen Betrag aufteilen");
+    assert.equal(r.betrag, 87.4);
+    assert.equal(r.datum, "2026-09-14");
+    assert.equal(r.geschaeft, "Beispiel Schifffahrt AG");
+    assert.equal(r.zahlungsmittel, "Twint");
+  });
+
+  test("Geld erhalten wird als Einnahme markiert", () => {
+    const r = A.belegLesen("CHF 50.00\nerhalten\n01.12.2026, 08:00");
+    assert.equal(r.betrag, 50);
+    assert.equal(r.einnahme, true);
+  });
+
+  test("Kassenzettel: Total statt Zwischensumme, Rückgeld oder MWST", () => {
+    const r = A.belegLesen([
+      "Bäckerei Muster", "Dorfstrasse 1, 9999 Testdorf", "MWST-Nr. CHE-123.456.789", "12.11.2026 08:14 Kasse 2",
+      "Gipfeli 2x 3.60", "Ruchbrot 4.90", "Kaffee 4.50", "Zwischensumme 13.00", "TOTAL CHF 13.00",
+      "Bar 20.00", "Rückgeld 7.00", "MWST 2.6% inkl. 0.33", "Vielen Dank!"].join("\n"));
+    assert.equal(r.betrag, 13);
+    assert.equal(r.datum, "2026-11-12");
+    assert.equal(r.geschaeft, "Bäckerei Muster");
+    assert.equal(r.zahlungsmittel, "Bar");
+  });
+
+  test("Tausender mit Apostroph, Komma als Dezimalzeichen, Karte", () => {
+    assert.equal(A.belegLesen("Möbel Beispiel\nZu bezahlen CHF 1'249,00\nDebitkarte kontaktlos").betrag, 1249);
+    assert.equal(A.belegLesen("Möbel Beispiel\nZu bezahlen CHF 1'249,00\nDebitkarte kontaktlos").zahlungsmittel, "Karte");
+  });
+
+  test("Ohne Total-Zeile: grösster CHF-Betrag", () => {
+    const r = A.belegLesen("Kiosk Beispiel\nZeitung 4.20\nSchokolade 2.10\nCHF 6.30");
+    assert.equal(r.betrag, 6.3);
+  });
+
+  test("Ungültige Daten (31.02.) werden übersprungen, Kartennummern nie übernommen", () => {
+    const r = A.belegLesen("Laden Beispiel\nKarte 5555 4444 3333 2222\n31.02.2026\n05.03.2026\nTotal 9.00");
+    assert.equal(r.datum, "2026-03-05");
+    assert.doesNotMatch(JSON.stringify(r), /5555|2222/);
+  });
+
+  test("Kein Betrag im Text", () => {
+    const r = A.belegLesen("Nur ein Foto ohne Zahlen");
+    assert.equal(r.betrag, null);
+    assert.equal(r.gefunden.betrag, false);
+  });
+});

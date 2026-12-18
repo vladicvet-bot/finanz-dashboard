@@ -8,9 +8,11 @@
     Der Browser darf nur Dateien von dieser Webseite selbst laden
     und keine Verbindung zu anderen Servern aufbauen.
     So kann gar nichts von deinen Daten nach aussen gelangen.
+    'wasm-unsafe-eval' erlaubt nur, die Texterkennung (WebAssembly aus vendor/tesseract/,
+    also von dieser Webseite) auszuführen – kein fremder Code, keine fremden Server.
   -->
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+        content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <meta name="robots" content="noindex, nofollow">
   <title>Finanz-Dashboard</title>
@@ -630,6 +632,18 @@
             <button class="knopf knopf-icon" type="button" data-schliessen aria-label="Schliessen">✕</button>
           </div>
           <input type="hidden" id="ag-id">
+          <div class="ag-scan" id="ag-scan">
+            <label class="knopf knopf-klein" for="ag-bild">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+              Quittung / Screenshot</label>
+            <input type="file" id="ag-bild" class="unsichtbar" accept="image/*">
+            <button class="link-knopf" type="button" id="ag-text-zeigen">Text einfügen</button>
+          </div>
+          <p class="klein-hinweis ag-scan-info" id="ag-scan-info" role="status" aria-live="polite" hidden></p>
+          <div class="ag-text-block" id="ag-text-block" hidden>
+            <textarea id="ag-text" rows="4" spellcheck="false" aria-label="Kopierter Text der Quittung oder des Screenshots" placeholder="Auf dem iPhone: lange auf den Text im Foto drücken → «Alles auswählen» → «Kopieren», hier einfügen"></textarea>
+            <button class="knopf knopf-klein" type="button" id="ag-text-lesen">Auslesen</button>
+          </div>
           <label class="feld">Betrag (CHF)
             <input type="text" id="ag-betrag" inputmode="decimal" autocomplete="off" placeholder="z.B. 12.50" required></label>
           <label class="feld">Datum

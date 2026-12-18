@@ -1385,6 +1385,98 @@
       schnitt: mitDaten.length ? total / mitDaten.length : 0 };
   }
 
+  // ---------- Quittung / Screenshot auslesen (Schritt 10b) ----------
+  /*
+   * Bekommt den erkannten Text (Tesseract oder kopiert per Live Text) und schlägt vor:
+   * { betrag, datum, zeit, geschaeft, zahlungsmittel, einnahme, gefunden: {betrag, datum, geschaeft} }
+   * Es wird nichts gespeichert. IBAN, Kartennummern, Transaktions- und Order-Nummern werden nie übernommen.
+   */
+  const MUSTER_BETRAG = /(?:^|[^\d.,'’])(-?)\s?(\d{1,3}(?:['’ ]\d{3})+|\d+)[.,](\d{2})(?!\d)/g;
+  const BELEG_NICHT_GESCHAEFT = /\b(details?|chf|total|summe|betrag|konto|transaktion|order|datum|zeit|mwst|mwst-nr|uid|quittung|beleg|kasse|kassier|bon|rechnung|gesendet|bezahlt|erhalten|geldsendung|aufteilen|vielen dank|danke|willkommen|tel|www|http)\b|@/i;
+
+  function belegBetraege(zeile) {
+    const r = [];
+    for (const m of zeile.matchAll(MUSTER_BETRAG)) {
+      const wert = Number(`${m[2].replace(/['’ ]/g, "")}.${m[3]}`);
+      if (wert > 0 && wert < 1e6) r.push({ wert, minus: m[1] === "-" });
+    }
+    return r;
+  }
+
+  function belegDatum(text) {
+    const heute = new Date();
+    for (const m of text.matchAll(/\b(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})\b(?:,?\s*(\d{1,2}):(\d{2}))?/g)) {
+      const t = +m[1], mo = +m[2];
+      let j = +m[3];
+      if (m[3].length === 2) j += 2000;
+      if (t < 1 || t > 31 || mo < 1 || mo > 12 || j < 2000 || j > heute.getFullYear() + 1) continue;
+      const d = new Date(Date.UTC(j, mo - 1, t));
+      if (d.getUTCDate() !== t) continue;   // z.B. 31.02.
+      return { datum: `${j}-${String(mo).padStart(2, "0")}-${String(t).padStart(2, "0")}`,
+        zeit: m[4] ? `${m[4].padStart(2, "0")}:${m[5]}` : "" };
+    }
+    return null;
+  }
+
+  function belegLesen(roh) {
+    const text = String(roh || "")
+      .replace(/[—–−‒]/g, "-")                  // verschiedene Minus-/Gedankenstriche
+      .replace(/\r/g, "");
+    const zeilen = text.split("\n").map(z => z.trim()).filter(Boolean);
+    const r = { betrag: null, datum: "", zeit: "", geschaeft: "", zahlungsmittel: "", einnahme: false,
+      gefunden: { betrag: false, datum: false, geschaeft: false } };
+
+    // 1) Betrag: Twint-Art «CHF 12.30 gesendet/bezahlt/erhalten»
+    const tw = text.match(/CHF\s*(-?\s?\d{1,3}(?:['’ ]\d{3})*[.,]\d{2})\s*\n?\s*(gesendet|bezahlt|erhalten|empfangen)/i);
+    if (tw) {
+      r.betrag = belegBetraege(` ${tw[1]}`)[0]?.wert ?? null;
+      r.einnahme = /erhalten|empfangen/i.test(tw[2]);
+    }
+    // 2) Zeile mit Total / Summe / zu bezahlen (Zwischensumme, Subtotal und MWST zählen nicht) – grösster Betrag
+    if (r.betrag == null) {
+      const kandidaten = zeilen
+        .filter(z => /(?<![a-zäöü])(total|summe|zu bezahlen|zu zahlen|gesamtbetrag|endbetrag|betrag)(?![a-zäöü])/i.test(z)
+          && !/zwischen|sub-?total|mwst|mehrwertsteuer|netto|rückgeld|retour|gegeben|%/i.test(z))
+        .flatMap(belegBetraege);
+      if (kandidaten.length) {
+        const best = kandidaten.reduce((a, b) => (b.wert > a.wert ? b : a));
+        r.betrag = best.wert;
+      }
+    }
+    // 3) Sonst: grösster CHF-Betrag, dann grösster Betrag überhaupt (ohne Prozent-, Rückgeld- und MWST-Zeilen)
+    if (r.betrag == null) {
+      const brauchbar = zeilen.filter(z => !/%|mwst|rückgeld|retour|gegeben|uid|tel/i.test(z));
+      const mitChf = brauchbar.filter(z => /chf|fr\./i.test(z)).flatMap(belegBetraege);
+      const alle = (mitChf.length ? mitChf : brauchbar.flatMap(belegBetraege));
+      if (alle.length) r.betrag = Math.max(...alle.map(x => x.wert));
+    }
+    r.gefunden.betrag = r.betrag != null;
+
+    // Datum (TT.MM.JJJJ oder TT.MM.JJ, optional mit Uhrzeit)
+    const d = belegDatum(text);
+    if (d) { r.datum = d.datum; r.zeit = d.zeit; r.gefunden.datum = true; }
+
+    // Geschäft: erste Zeile mit einem richtigen Wort, die keine Überschrift, Nummer oder Statuszeile ist
+    if (!/geldsendung|gesendet/i.test(text) || /bezahlt/i.test(text)) {
+      for (const z of zeilen) {
+        const sauber = schwaerzen(z).replace(/^[<>|•·*#\s-]+/, "").replace(/\s{2,}/g, " ").trim();
+        if (!/[A-Za-zÄÖÜäöüéèàç]{3,}/.test(sauber) || BELEG_NICHT_GESCHAEFT.test(sauber)) continue;
+        if (/\d{2}[.:]\d{2}/.test(sauber) || /\d{4,}/.test(sauber) || /\bCH[\dX]{4,}/i.test(sauber)) continue;
+        r.geschaeft = sauber.slice(0, 60);
+        r.gefunden.geschaeft = true;
+        break;
+      }
+    } else {
+      r.geschaeft = "Twint-Geldsendung";     // Name der Person wird bewusst nicht übernommen
+    }
+
+    // Zahlungsmittel
+    if (/twint|geldsendung|transaktions-?nr|order id/i.test(text)) r.zahlungsmittel = "Twint";
+    else if (/\b(bar|bargeld|rückgeld|gegeben)\b/i.test(text)) r.zahlungsmittel = "Bar";
+    else if (/karte|debit|kredit|kontaktlos|contactless|card|terminal/i.test(text)) r.zahlungsmittel = "Karte";
+    return r;
+  }
+
   // ---------- Export «Monatssumme für Claude» (Schritt 5) ----------
   /*
    * Markdown mit den Summen eines Monats: Überblick, je Topf (Konto), Ausgaben je
@@ -1575,7 +1667,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, monatssumme, ZAHLUNGSMITTEL_HAND, handBuchungen, handDoppelt, kategorieRangliste, jahresVergleich, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, monatssumme, ZAHLUNGSMITTEL_HAND, belegLesen, handBuchungen, handDoppelt, kategorieRangliste, jahresVergleich, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,
