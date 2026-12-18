@@ -6,7 +6,7 @@ Hier stehen bewusst **keine Namen von Banken, Karten, Apps oder Firmen**, die ta
 
 ## Grundsätze (gelten für jeden Schritt)
 
-- Der Datenschutz aus dem README bleibt: kein Upload, die Content-Security-Policy `default-src 'none'` bleibt, keine neuen fremden Bibliotheken. Ausnahme ist nur Schritt 8, und nur nach ausdrücklicher Freigabe.
+- Der Datenschutz aus dem README bleibt: kein Upload, die Content-Security-Policy `default-src 'none'` bleibt, keine neuen fremden Bibliotheken. Ausnahmen sind nur Schritt 8 und Schritt 10b, und nur nach ausdrücklicher Freigabe.
 - Echte Finanzdaten kommen nie ins Repository. Tests und Beispieldaten sind erfunden. `.gitignore` erlaubt nur genau benannte Beispieldateien, nie pauschal CSV oder Excel.
 - Von einer IBAN werden nur die letzten 4 Ziffern gespeichert, Kartennummern nie.
 - Kein Dateiformat wird geraten. Zuerst kommt eine anonymisierte Vorlage: Kopfzeile und 2–3 erfundene Zeilen.
@@ -29,6 +29,8 @@ Hier stehen bewusst **keine Namen von Banken, Karten, Apps oder Firmen**, die ta
 
 | Schritt | Inhalt | Stand |
 |---|---|---|
+| **10a – Tägliche Ausgaben von Hand** | Ausgabe erfassen (Betrag, Datum, Kategorie, Bar/Karte/Twint, Topf, Notiz), nur lokal und in der Sicherung. Keine Doppelzählung mit Auszügen (gleicher Betrag, ±3 Tage; Bar nur gegen Sheet/Haushaltsbuch). Rangliste «Wo geht dein Geld hin?» mit Vormonat, eigenem Schnitt und Sparpotenzial, Jahresvergleich Kategorie × Monat. | ✅ erledigt (Version 36) |
+| **10b – Quittung und Screenshot lesen** | Foto einer Quittung oder Screenshot einer Zahlung: Betrag, Datum und Geschäft werden vorgeschlagen, das Bild wird nicht gespeichert. Weg zur Texterkennung noch offen (Bibliothek nur nach Freigabe). Vorher kommt ein anonymisierter Beispieltext. | offen |
 | **9 – Raiffeisen-Import genauer** | Aufrundung abziehen (Rundung = Sparen), Kaufdatum statt Buchungsdatum (sonst Valuta), Sammel-Daueraufträge in Unterpositionen aufteilen, Bancomat = Umbuchung «Bargeldreserve» (umstellbar), Art «Rückerstattung» im Blatt «Einnahmen». | 🟡 erledigt (Version 31). Sammel-Daueraufträge: Aufteilen ist gebaut und getestet (Version 32), wird mit dem Import verbunden, sobald eine anonymisierte CSV-Zeile vorliegt |
 
 ## Phase 2 – Geräte synchron, ohne Server

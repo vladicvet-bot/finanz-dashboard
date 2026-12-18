@@ -11,6 +11,15 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 36, datum: "2026-12-18", neu: [
+        "Neu oben: «+ Ausgabe» – tägliche Ausgaben von Hand erfassen (Betrag, Datum, Kategorie, Bar/Karte/Twint, Topf, Notiz).",
+        "Steht dieselbe Karten- oder Twint-Zahlung später im Auszug (gleicher Betrag, ±3 Tage), zählt sie nur einmal.",
+        "Neue Karte «Wo geht dein Geld hin?»: Rangliste der variablen Ausgaben mit Vormonat, eigenem Schnitt und Sparpotenzial.",
+        "Neue Karte «Jahresvergleich»: Kategorie × Monat fürs ganze Jahr, mit Total und Monatsschnitt.",
+        "Von Hand erfasste Ausgaben sind in der Sicherung enthalten.",
+      ],
+    },
+    {
       nummer: 35, datum: "2026-12-10", neu: [
         "Neu in der Übersicht: «Monatssumme für Claude» fasst den gewählten Monat als Text zusammen.",
         "Enthält Summen je Kategorie und je Topf (z.B. Privat / Gem. Konto), Einnahmen, Umbuchungen, Sparen und Fixkosten.",

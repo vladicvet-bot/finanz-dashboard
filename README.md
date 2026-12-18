@@ -66,7 +66,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 35 vom 10.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 36 vom 18.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -144,6 +144,18 @@ Damit zeigt das Dashboard zusätzlich:
 Das Dashboard verbindet sich bewusst **nicht** mit Google, so bleibt die Netzwerk-Sperre bestehen. Für neue Zahlen lädst du die Datei einfach erneut. Sie ersetzt die Buchungen im gleichen Zeitraum.
 
 **Geschäftliches ausblenden:** Unter «Einstellungen und Daten → nicht mitzählen» trägst du die Kategorie oder Gruppe ein, zum Beispiel deinen Firmennamen. Diese Angabe bleibt nur auf deinem Gerät.
+
+## Tägliche Ausgaben erfassen
+
+Mit **«+ Ausgabe»** oben rechts (auf dem iPhone das **+**) hältst du eine Ausgabe sofort fest: Betrag, Datum (heute ist vorausgefüllt), Kategorie, bezahlt mit (Bar, Karte, Twint, Andere), Topf (Privat / Gem. Konto) und eine freiwillige Notiz. Lässt du die Kategorie leer, ordnen deine Regeln anhand der Notiz zu (z.B. «Apotheke» → Gesundheit).
+
+- Gespeichert wird **nur auf diesem Gerät**. Die Einträge sind in «Sichern & Wiederherstellen» enthalten.
+- **Keine Doppelzählung:** Steht dieselbe Karten- oder Twint-Zahlung später in einem Bank- oder Kreditkarten-Auszug oder im Sheet (gleicher Betrag, Datum ±3 Tage), zählt sie nur einmal. In der Liste ist sie dann durchgestrichen. Bar-Einträge werden nur mit dem Sheet/Haushaltsbuch verglichen – die Bank sieht ja nur den Bancomat-Bezug, und der ist eine Umbuchung «Bargeldreserve».
+- Antippen eines Eintrags unter «Von Hand erfasst» öffnet ihn zum Ändern oder Löschen.
+
+**Wo geht dein Geld hin?** zeigt die variablen Ausgaben des gewählten Monats (ohne Fixkosten), grösste zuerst, mit Anteil, Vormonat und deinem Schnitt der bis zu 12 Monate davor. Liegt eine Kategorie deutlich über deinem Schnitt (mindestens 20 % und CHF 30), erscheint ein Hinweis **«Sparpotenzial»**.
+
+**Jahresvergleich** zeigt eine Tabelle Kategorie × Monat für das gewählte Jahr, mit Total und Schnitt pro Monat – wahlweise nur variable oder alle Ausgaben. Rote Zahlen liegen mehr als 20 % über dem eigenen Monatsschnitt. Auf dem iPhone seitlich wischen.
 
 ## Monatssumme für Claude
 
@@ -315,7 +327,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 90` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 100` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),

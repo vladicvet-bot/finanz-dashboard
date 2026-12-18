@@ -33,6 +33,7 @@
     vermoegenLokal: "finanzDashboard.vermoegenLokal.v1",
     kontoWahl: "finanzDashboard.kontoWahl.v1",
     haendlerRegeln: "finanzDashboard.haendlerRegeln.v1",
+    ausgabenLokal: "finanzDashboard.ausgabenLokal.v1",
   };
 
   const istObjekt = x => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -105,6 +106,16 @@
         .slice(0, 5000)
         .map(r => ({ stichwort: kurz(r.stichwort).trim(), art: r.art, kategorie: kurz(r.kategorie), ausser: kurz(r.ausser),
           betragBis: istZahl(r.betragBis) && r.betragBis > 0 ? r.betragBis : null, notiz: kurz(r.notiz, 300) }));
+    }
+    if (Array.isArray(ein.ausgabenLokal)) {
+      const gesehen = new Set();
+      inhalt.ausgabenLokal = ein.ausgabenLokal
+        .filter(e => istObjekt(e) && typeof e.id === "string" && e.id && istDatum(e.datum) && istZahl(e.betrag) && e.betrag > 0 && e.betrag <= 1e6)
+        .filter(e => !gesehen.has(e.id) && gesehen.add(e.id))
+        .slice(0, 20000)
+        .map(e => ({ id: kurz(e.id, 40), datum: e.datum, betrag: Math.round(e.betrag * 100) / 100, kategorie: kurz(e.kategorie, 60).trim(),
+          zahlungsmittel: ["Bar", "Karte", "Twint", "Andere"].includes(e.zahlungsmittel) ? e.zahlungsmittel : "Andere",
+          konto: ["Privat", "Gem. Konto"].includes(e.konto) ? e.konto : "Privat", notiz: kurz(e.notiz, 80).trim() }));
     }
     if (istObjekt(ein.kontoWahl)) {
       inhalt.kontoWahl = {};
@@ -187,7 +198,7 @@
   function zusammenfuehren(alt, neu) {
     const i = neu.inhalt;
     const r = {};
-    const z = { einstellungen: false, fixkosten: 0, markierungen: 0, artKonten: 0, vermoegen: 0, pikett: 0, bankKonten: 0, haendlerRegeln: 0, uebersprungen: 0 };
+    const z = { einstellungen: false, fixkosten: 0, markierungen: 0, artKonten: 0, vermoegen: 0, pikett: 0, bankKonten: 0, haendlerRegeln: 0, ausgaben: 0, uebersprungen: 0 };
     if (i.einstellungen) { r.einstellungen = { ...(alt.einstellungen || {}), ...i.einstellungen }; z.einstellungen = true; }
     if (i.fixZuordnung) { r.fixZuordnung = { ...(alt.fixZuordnung || {}), ...i.fixZuordnung }; z.fixkosten = Object.keys(i.fixZuordnung).length; }
     if (i.fixMarken) { r.fixMarken = { ...(alt.fixMarken || {}), ...i.fixMarken }; z.markierungen = Object.keys(i.fixMarken).length; }
@@ -199,6 +210,16 @@
       const map = new Map((Array.isArray(alt.haendlerRegeln) ? alt.haendlerRegeln : []).map(r => [k(r), r]));
       for (const r of i.haendlerRegeln) map.set(k(r), r);
       r.haendlerRegeln = [...map.values()]; z.haendlerRegeln = i.haendlerRegeln.length;
+    }
+    if (i.ausgabenLokal) {
+      // gleiche ID: schon vorhanden (bleibt), neue kommen dazu
+      const liste = Array.isArray(alt.ausgabenLokal) ? [...alt.ausgabenLokal] : [];
+      const ids = new Set(liste.map(e => e && e.id));
+      for (const e of i.ausgabenLokal) {
+        if (ids.has(e.id)) { z.uebersprungen++; continue; }
+        ids.add(e.id); liste.push(e); z.ausgaben++;
+      }
+      r.ausgabenLokal = liste;
     }
     if (i.kontoWahl) { r.kontoWahl = { ...(alt.kontoWahl || {}), ...i.kontoWahl }; z.bankKonten = Object.keys(i.kontoWahl).length; }
     if (i.vermoegenLokal) {
@@ -237,6 +258,7 @@
       pikett: Array.isArray(v.pikett) ? v.pikett.length : 0,
       bankKonten: n(inhalt.kontoWahl),
       haendlerRegeln: Array.isArray(inhalt.haendlerRegeln) ? inhalt.haendlerRegeln.length : 0,
+      ausgaben: Array.isArray(inhalt.ausgabenLokal) ? inhalt.ausgabenLokal.length : 0,
     };
     z.leer = Object.values(z).every(x => x === 0);
     return z;

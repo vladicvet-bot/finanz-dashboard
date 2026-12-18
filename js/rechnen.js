@@ -1291,6 +1291,100 @@
     return { treffer, aenderungen, fehlend };
   }
 
+  // ---------- Tägliche Ausgaben von Hand (Schritt 10a) ----------
+  /*
+   * Ein Eintrag: { id, datum: "JJJJ-MM-TT", betrag (> 0), kategorie, zahlungsmittel, konto, notiz }
+   * Gespeichert nur auf dem Gerät. Hier werden daraus normale Buchungen.
+   */
+  const ZAHLUNGSMITTEL_HAND = ["Bar", "Karte", "Twint", "Andere"];
+
+  function handBuchungen(eintraege, doppelt = new Set()) {
+    return (eintraege || [])
+      .filter(e => e && e.betrag > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.datum) && !doppelt.has(e.id))
+      .map((e, i) => ({
+        datum: e.datum, beschreibung: e.notiz || e.kategorie || "Ausgabe", kategorieDatei: e.kategorie || "",   // leer = Regeln entscheiden
+        zahlungsmittelDatei: e.zahlungsmittel || "", konto: e.konto || "Privat", einnahme: 0, ausgabe: e.betrag,
+        saldo: null, quelle: "hand", handId: e.id, nr: 2e6 + i,
+      }));
+  }
+
+  /*
+   * Welche Einträge stehen schon in einem Auszug oder im Sheet? Gleicher Betrag, Datum ±3 Tage.
+   * Bar-Einträge werden nur mit dem Sheet/Haushaltsbuch verglichen (die Bank sieht nur den Bancomat-Bezug).
+   * Jede Buchung deckt höchstens einen Eintrag. Ergebnis: Map id → gefundene Buchung.
+   */
+  function handDoppelt(eintraege, buchungen) {
+    const tag = d => Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / 864e5;
+    const kandidaten = (buchungen || []).filter(b => b.ausgabe > 0 && !b.fix && b.quelle !== "hand" && b.quelle !== "pikett");
+    const benutzt = new Set();
+    const treffer = new Map();
+    const sortiert = [...(eintraege || [])].filter(e => e && e.betrag > 0).sort((a, b) => a.datum < b.datum ? -1 : a.datum > b.datum ? 1 : 0);
+    for (const e of sortiert) {
+      const bar = e.zahlungsmittel === "Bar";
+      let best = null, abstand = Infinity;
+      for (const b of kandidaten) {
+        if (benutzt.has(b)) continue;
+        if (bar && !(b.quelle === "sheet" || b.konto === "Haushaltsbuch")) continue;
+        if (Math.abs(b.ausgabe - e.betrag) >= 0.005) continue;
+        const d = Math.abs(tag(b.datum) - tag(e.datum));
+        if (d <= 3 && d < abstand) { best = b; abstand = d; }
+      }
+      if (best) { benutzt.add(best); treffer.set(e.id, best); }
+    }
+    return treffer;
+  }
+
+  /*
+   * Rangliste der variablen Ausgaben im Monat: Wo geht das meiste Geld hin?
+   * Vergleich mit dem Vormonat und dem Schnitt der bis zu 12 Monate davor (nur Monate mit Ausgaben).
+   * «auffaellig» = mindestens 2 Vergleichsmonate und deutlich über dem eigenen Schnitt.
+   */
+  function kategorieRangliste(daten, monat) {
+    const pm = daten && daten.proMonat[monat];
+    if (!pm) return [];
+    const i = daten.monate.indexOf(monat);
+    const vorher = daten.monate.slice(Math.max(0, i - 12), i)
+      .map(m => daten.proMonat[m]).filter(p => Object.keys(p.variabelNachKategorie).length);
+    const vor = i > 0 ? daten.proMonat[daten.monate[i - 1]] : null;
+    const total = Object.values(pm.variabelNachKategorie).reduce((a, v) => a + v, 0);
+    return Object.entries(pm.variabelNachKategorie)
+      .filter(([, v]) => v > 0)
+      .map(([kategorie, betrag]) => {
+        const schnitt = vorher.length ? vorher.reduce((a, p) => a + (p.variabelNachKategorie[kategorie] || 0), 0) / vorher.length : null;
+        const ueber = schnitt == null ? 0 : betrag - schnitt;
+        return {
+          kategorie, betrag, anteil: total ? betrag / total : 0,
+          vormonat: vor ? vor.variabelNachKategorie[kategorie] || 0 : null,
+          schnitt, ueber, vergleichsMonate: vorher.length,
+          auffaellig: vorher.length >= 2 && schnitt > 0 && ueber >= Math.max(30, schnitt * 0.2),
+        };
+      })
+      .sort((a, b) => b.betrag - a.betrag);
+  }
+
+  /*
+   * Jahresvergleich: Kategorie × Monat (Januar–Dezember) für ein Jahr.
+   * art "variabel" (Standard) oder "alle" (inkl. Fixkosten). Monate ohne Daten sind null.
+   */
+  function jahresVergleich(daten, jahr, art = "variabel") {
+    const monate = Array.from({ length: 12 }, (_, k) => `${jahr}-${String(k + 1).padStart(2, "0")}`);
+    const quelle = m => {
+      const p = daten && daten.proMonat[m];
+      return p ? (art === "alle" ? p.nachKategorie : p.variabelNachKategorie) : null;
+    };
+    const mitDaten = monate.filter(m => { const q = quelle(m); return q && Object.keys(q).length; });
+    const kategorien = new Set(mitDaten.flatMap(m => Object.keys(quelle(m))));
+    const zeilen = [...kategorien].map(kategorie => {
+      const werte = monate.map(m => (mitDaten.includes(m) ? quelle(m)[kategorie] || 0 : null));
+      const total = werte.reduce((a, v) => a + (v || 0), 0);
+      return { kategorie, werte, total, schnitt: mitDaten.length ? total / mitDaten.length : 0 };
+    }).filter(z => z.total > 0).sort((a, b) => b.total - a.total);
+    const totalProMonat = monate.map((m, k) => (mitDaten.includes(m) ? zeilen.reduce((a, z) => a + z.werte[k], 0) : null));
+    const total = zeilen.reduce((a, z) => a + z.total, 0);
+    return { jahr: String(jahr), monate, zeilen, totalProMonat, total, monateMitDaten: mitDaten.length,
+      schnitt: mitDaten.length ? total / mitDaten.length : 0 };
+  }
+
   // ---------- Export «Monatssumme für Claude» (Schritt 5) ----------
   /*
    * Markdown mit den Summen eines Monats: Überblick, je Topf (Konto), Ausgaben je
@@ -1481,7 +1575,7 @@
 
 
   window.Analyse = {
-    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, monatssumme, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
+    buchungenAusTabelle, kreditkarteAusTabelle, fixAbgleich, monatssumme, ZAHLUNGSMITTEL_HAND, handBuchungen, handDoppelt, kategorieRangliste, jahresVergleich, haendlerRegelnLesen, haendlerRegelnUebernehmen, haendlerRegelnExport, haendlerRegelnSortiert, haendlerRegelFinden, regelZiele, HR_KOPF, dauerauftragAufteilen, ausArbeitsmappe, schwaerzen, importErsetzen, eigeneUebertraege, kennzahlenGruppieren, zuordnen, berechne, zeitraum, durchschnittVorher, warnungen,
     fixBuchungen, fixUebersicht, fixArtGenau, faelligkeiten, vermoegenBerechnen, ARTEN,
     vermoegenZusammenfuehren, vermoegenEintrag, vermoegenAusText, vmSchluessel,
     nachHauptgruppe, HAUPTGRUPPEN_NAMEN, hauptgruppe, bereichVon, topfBedarfProMonat, topfPrognose, monatVon, naechsterMonat,
