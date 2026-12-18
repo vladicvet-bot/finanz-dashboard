@@ -41,6 +41,8 @@
   // ---------- Speicher ----------
 
   const SPEICHER_DATEN = "finanzDashboard.daten.v1";
+  // Von Hand erfasste tägliche Ausgaben (Schritt 10a), nur auf diesem Gerät
+  const SPEICHER_HAND = "finanzDashboard.ausgabenLokal.v1";
   // Vermögen und Pikett werden am 27. erfasst (nach Lohn und Daueraufträgen).
   // Gilt seit 25.11.2026; ältere Erfassungen (z.B. vom 30. oder Monatsende) bleiben unverändert.
   const STICHTAG_TAG = 27;
@@ -252,7 +254,11 @@
     zustand.einst.budgetsKonto = zustand.budgetsKonto;
 
     // Monate: von der ersten Buchung bis heute (bzw. letzte Buchung)
-    const daten = buchungen.map(b => b.datum).concat(zustand.vmLokal.pikett.map(p => p.datum)).sort();
+    // Von Hand erfasste Ausgaben: was schon in einem Auszug/Sheet steht, zählt nicht doppelt
+    const hand = zustand.quelle?.beispiel ? [] : handEintraege();
+    zustand.handDoppelt = A.handDoppelt(hand, buchungen);
+    const handB = A.handBuchungen(hand, new Set(zustand.handDoppelt.keys()));
+    const daten = buchungen.map(b => b.datum).concat(zustand.vmLokal.pikett.map(p => p.datum), handB.map(b => b.datum)).sort();
     const heute = new Date().toISOString().slice(0, 7);
     let von = daten.length ? A.monatVon(daten[0]) : heute;
     let bis = daten.length ? A.monatVon(daten[daten.length - 1]) : heute;
@@ -266,12 +272,12 @@
     const topfSicht = zustand.kontoFilter !== "alle";
 
     const fix = A.fixBuchungen(fixEff(), monate, { ...fixOptionen(), topfSicht });
-    let alle = buchungen.concat(pikettBuchungen(buchungen), fix);
+    let alle = buchungen.concat(pikettBuchungen(buchungen), handB, fix);
     A.zuordnen(alle, zustand.einst.regeln, { bargeldAlsAusgabe: !!zustand.einst.bargeldAlsAusgabe, haendlerRegeln: haendlerRegeln() });
     // Schritt 3: Fixkosten in den Auszügen erkennen (zählen nicht doppelt)
     zustand.fixAbgleich = A.fixAbgleich(alle, fixEff(), fixOptionen());
     if (topfSicht) alle = alle.filter(b => b.konto === zustand.kontoFilter);
-    if (!alle.length) alle = buchungen.concat(fix);
+    if (!alle.length) alle = buchungen.concat(handB, fix);
     if (!alle.length) {
       // Nur Vermögen geladen: einen leeren Monat anlegen, damit die Seite funktioniert
       alle = [{ datum: `${heute}-01`, beschreibung: "", kategorie: "Nicht zugeordnet", kategorieDatei: "", zahlungsmittelDatei: "",
@@ -328,6 +334,9 @@
     kacheln();
     fluss();
     gruppen();
+    rangliste();
+    handListe();
+    jahresvergleich();
     warnungsliste();
     budgetKarte();
     fixkostenKarten();
@@ -348,7 +357,7 @@
     // Übersicht ohne Einnahmen/Ausgaben: Hinweis statt leerer Nullen
     const leer = nurVermoegenGeladen();
     $("uebersicht-leer").hidden = !leer;
-    for (const id of ["kacheln", "karte-fluss", "karte-gruppen", "spalte-budget-beachten", "karte-monatssumme"]) $(id).hidden = leer;
+    for (const id of ["kacheln", "karte-fluss", "karte-gruppen", "spalte-budget-beachten", "karte-monatssumme", "karte-rangliste", "karte-jahr"]) $(id).hidden = leer;
     $("datei-text").textContent = "Datei hinzufügen";
     kontenListe();
     offeneBuchungen();
@@ -1185,7 +1194,7 @@ ${artWahl(k)}</td>
   // Sind nur Vermögenswerte geladen (keine Buchungen, keine Fixkosten, kein Pikett)?
   function nurVermoegenGeladen() {
     return !zustand.quelle?.beispiel && !zustand.buchungen.length && !zustand.fixkosten.length
-      && !(zustand.vmLokal.pikett || []).length;
+      && !(zustand.vmLokal.pikett || []).length && !handEintraege().length;
   }
 
   // ---------- Ansicht «Fixkosten» ----------
@@ -2025,9 +2034,10 @@ ${artWahl(k)}</td>
   for (const id of ["e-kat", "e-spar", "e-gross", "e-umb", "e-regeln", "e-ignorieren", "e-ruecklagen", "e-topf-saldo", "e-topf-ein", "e-bargeld"]) $(id).addEventListener("change", einstellungAendern);
 
   $("loeschen").addEventListener("click", () => {
-    if (!confirm("Gespeicherte Finanzdaten von diesem Gerät löschen – auch die hier erfassten Vermögenswerte und Pikett?\n\nTipp: vorher «Für Excel kopieren» nutzen. Deine Excel-Datei selbst bleibt unverändert.")) return;
+    if (!confirm("Gespeicherte Finanzdaten von diesem Gerät löschen – auch die hier erfassten Vermögenswerte, Pikett und von Hand erfassten Ausgaben?\n\nTipp: vorher «Für Excel kopieren» nutzen. Deine Excel-Datei selbst bleibt unverändert.")) return;
     speicherLoeschen(SPEICHER_DATEN);
     speicherLoeschen(SPEICHER_VM);
+    speicherLoeschen(SPEICHER_HAND);
     zustand.vmLokal = { eintraege: [], pikett: [], konten: [] };
     zustand.daten = null; zustand.quelle = null; zustand.buchungen = []; zustand.fixkosten = []; zustand.budgetsKonto = {}; zustand.kennzahlen = null; zustand.vermoegen = [];
     for (const id of Object.keys(diagramme)) { diagramme[id].destroy(); delete diagramme[id]; }
@@ -2072,7 +2082,7 @@ ${artWahl(k)}</td>
   // ---------- Start ----------
 
   const gespeichert = speicherLesen(SPEICHER_DATEN);
-  const nurVermoegen = !gespeichert && (zustand.vmLokal.eintraege.length || zustand.vmLokal.pikett.length);
+  const nurVermoegen = !gespeichert && (zustand.vmLokal.eintraege.length || zustand.vmLokal.pikett.length || handEintraege().length);
   if (gespeichert && Array.isArray(gespeichert.buchungen) &&
       (gespeichert.buchungen.length || (gespeichert.fixkosten || []).length || (gespeichert.vermoegen || []).length)) {
     zustand.quelle = { beispiel: false, geladenAm: gespeichert.geladenAm || gespeichert.quelle?.geladenAm };
@@ -2168,6 +2178,140 @@ ${artWahl(k)}</td>
     if (zustand.buchungen.length) setzeBuchungen(zustand.buchungen, false);
     melde(`✓ ${n} neue und ${g} geänderte Händler-Regeln übernommen.`);
   });
+  // ---------- Tägliche Ausgaben von Hand (Schritt 10a) ----------
+  function handEintraege() {
+    const x = speicherLesen(SPEICHER_HAND);
+    return Array.isArray(x) ? x : [];
+  }
+  function heuteIso() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function bekannteKategorien() {
+    const A = window.Analyse;
+    const ohne = new Set(["umbuchung", "lohn", "bargeldreserve", "bargeld", "nicht mitzählen", "nicht zugeordnet", "sparen"]);
+    const alle = [...A.regelZiele(A.STANDARD_REGELN), ...A.regelZiele(zustand.einst.regeln),
+      ...(zustand.daten ? Object.values(zustand.daten.proMonat).flatMap(m => Object.keys(m.variabelNachKategorie)) : []),
+      ...handEintraege().map(e => e.kategorie)];
+    const gesehen = new Map();
+    for (const k of alle) if (k && !ohne.has(k.trim().toLowerCase()) && !gesehen.has(k.trim().toLowerCase())) gesehen.set(k.trim().toLowerCase(), k.trim());
+    return [...gesehen.values()].sort((a, b) => a.localeCompare(b, "de"));
+  }
+  function zeigeAusgabeDialog(id) {
+    const e = id ? handEintraege().find(x => x.id === id) : null;
+    $("ag-titel").textContent = e ? "Ausgabe ändern" : "Ausgabe erfassen";
+    $("ag-id").value = e ? e.id : "";
+    $("ag-betrag").value = e ? e.betrag.toFixed(2) : "";
+    $("ag-datum").value = e ? e.datum : heuteIso();
+    $("ag-kategorie").value = e ? e.kategorie || "" : "";
+    $("ag-zahlungsmittel").value = e ? e.zahlungsmittel : (speicherLesen("finanzDashboard.handLetzte.v1") || {}).zahlungsmittel || "Karte";
+    $("ag-konto").value = e ? e.konto : (speicherLesen("finanzDashboard.handLetzte.v1") || {}).konto || "Privat";
+    $("ag-notiz").value = e ? e.notiz || "" : "";
+    $("ag-loeschen").hidden = !e;
+    $("ag-fehler").hidden = true;
+    $("ag-kategorien").innerHTML = bekannteKategorien().map(k => `<option value="${esc(k)}"></option>`).join("");
+    $("dlg-ausgabe").showModal();
+    if (!e) $("ag-betrag").focus();
+  }
+  function handGespeichert(liste, text) {
+    if (!speicherSchreiben(SPEICHER_HAND, liste)) { melde("✗ Speichern fehlgeschlagen (privates Surfen oder Speicher voll?).", true); return false; }
+    if (!zustand.quelle) zustand.quelle = { beispiel: false, geladenAm: new Date().toISOString() };
+    if (zustand.quelle.beispiel) melde(`${text} Du siehst gerade die Beispieldaten – deine Einträge erscheinen mit deinen eigenen Daten.`);
+    else { setzeBuchungen(zustand.buchungen, false); melde(text); }
+    return true;
+  }
+  $("ausgabe-neu").addEventListener("click", () => zeigeAusgabeDialog(""));
+  document.addEventListener("click", e => { if (e.target.closest("[data-ausgabe-neu]")) zeigeAusgabeDialog(""); });
+  $("form-ausgabe").addEventListener("submit", ev => {
+    ev.preventDefault();
+    const betrag = Math.round(Number($("ag-betrag").value.replace(/[’'\s]/g, "").replace(",", ".")) * 100) / 100;
+    const datum = $("ag-datum").value;
+    const fehler = !(betrag > 0) ? "Bitte einen Betrag grösser als 0 eingeben (z.B. 12.50)."
+      : !/^\d{4}-\d{2}-\d{2}$/.test(datum) ? "Bitte ein Datum wählen."
+      : betrag > 100000 ? "Der Betrag ist sehr hoch – bitte prüfen." : "";
+    if (fehler) { $("ag-fehler").textContent = fehler; $("ag-fehler").hidden = false; return; }
+    const eintrag = {
+      id: $("ag-id").value || `h${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      datum, betrag, kategorie: $("ag-kategorie").value.trim().slice(0, 60),
+      zahlungsmittel: $("ag-zahlungsmittel").value, konto: $("ag-konto").value, notiz: $("ag-notiz").value.trim().slice(0, 80),
+    };
+    const liste = handEintraege().filter(x => x.id !== eintrag.id);
+    liste.push(eintrag);
+    speicherSchreiben("finanzDashboard.handLetzte.v1", { zahlungsmittel: eintrag.zahlungsmittel, konto: eintrag.konto });
+    if (handGespeichert(liste, `✓ ${Format.chf(betrag)} ${$("ag-id").value ? "geändert" : "erfasst"}.`)) $("dlg-ausgabe").close();
+  });
+  $("ag-loeschen").addEventListener("click", () => {
+    const id = $("ag-id").value;
+    if (!id || !confirm("Diese Ausgabe löschen?")) return;
+    if (handGespeichert(handEintraege().filter(x => x.id !== id), "Die Ausgabe wurde gelöscht.")) $("dlg-ausgabe").close();
+  });
+  $("hand-liste").addEventListener("click", e => {
+    const b = e.target.closest("[data-hand]");
+    if (b) zeigeAusgabeDialog(b.dataset.hand);
+  });
+
+  function handListe() {
+    const m = zustand.monat;
+    const alle = zustand.quelle?.beispiel ? [] : handEintraege();
+    const liste = alle.filter(e => e.datum.slice(0, 7) === m).sort((a, b) => (a.datum < b.datum ? 1 : -1));
+    const doppelt = zustand.handDoppelt || new Map();
+    const summe = liste.filter(e => !doppelt.has(e.id)).reduce((a, e) => a + e.betrag, 0);
+    $("hand-titel").textContent = liste.length
+      ? `Von Hand erfasst im ${Format.monat(m)}: ${liste.length === 1 ? "1 Ausgabe" : `${liste.length} Ausgaben`} · ${Format.chf(summe)}`
+      : `Von Hand erfasst im ${Format.monat(m)}: noch nichts`;
+    $("hand-liste").innerHTML = liste.map(e => {
+      const d = doppelt.get(e.id);
+      return `<li class="${d ? "doppelt" : ""}"><button type="button" data-hand="${esc(e.id)}" aria-label="Ausgabe ändern">
+        <span class="h-text">${esc(e.notiz || e.kategorie || "Ausgabe")}</span><span class="betrag">${Format.chf(e.betrag)}</span>
+        <span class="h-unter">${Format.datum(e.datum)} · ${esc(e.kategorie || "automatisch")} · ${esc(e.zahlungsmittel)} · ${esc(e.konto)}${d ? ` · schon im Auszug vom ${Format.datum(d.datum)} (zählt nur einmal)` : ""}</span>
+      </button></li>`;
+    }).join("") || '<li class="leer">Tippe auf «+ Ausgabe», um eine Ausgabe festzuhalten – z.B. Bar, Twint oder Karte.</li>';
+  }
+
+  function rangliste() {
+    const r = window.Analyse.kategorieRangliste(zustand.daten, zustand.monat);
+    const total = r.reduce((a, x) => a + x.betrag, 0);
+    $("rl-total").textContent = total ? `Total ${Format.chf(total)}` : "";
+    const max = r.length ? r[0].betrag : 1;
+    $("rl-liste").innerHTML = r.slice(0, 12).map(x => {
+      const vergleich = x.schnitt == null ? "" : x.ueber >= 0.5
+        ? `<span class="${x.auffaellig ? "hoch" : ""}">${Format.chf(x.ueber)} über deinem Schnitt (${Format.chf(x.schnitt)})</span>`
+        : x.ueber <= -0.5 ? `${Format.chf(-x.ueber)} unter deinem Schnitt (${Format.chf(x.schnitt)})` : "wie dein Schnitt";
+      const vor = x.vormonat == null ? "" : ` · Vormonat ${Format.chf(x.vormonat)}`;
+      return `<li><span class="name">${esc(x.kategorie)}</span><span class="betrag">${Format.chf(x.betrag)}</span>
+        <span class="spur" aria-hidden="true"><span class="fuellung" data-breite="${Math.max(1, x.betrag / max * 100).toFixed(1)}"></span></span>
+        <span class="detail">${Math.round(x.anteil * 100)} %${vergleich ? ` · ${vergleich}` : ""}${vor}</span></li>`;
+    }).join("") || '<li class="leer">Keine variablen Ausgaben in diesem Monat.</li>';
+    for (const f of $("rl-liste").querySelectorAll("[data-breite]")) f.style.width = `${f.dataset.breite}%`;
+    const spar = r.filter(x => x.auffaellig);
+    $("rl-spar").hidden = !spar.length;
+    $("rl-spar").innerHTML = spar.slice(0, 3).map(x => `<li class="warnung warnung">${ICONS.warnung}<div><strong>Sparpotenzial: ${esc(x.kategorie)}</strong><span>Diesen Monat ${Format.chf(x.ueber)} über deinem Schnitt der letzten ${x.vergleichsMonate} Monate (${Format.chf(x.schnitt)}).</span></div></li>`).join("");
+  }
+
+  function jahresvergleich() {
+    const d = zustand.daten;
+    const jahre = [...new Set(d.monate.map(m => m.slice(0, 4)))].sort().reverse();
+    const sel = $("jv-jahr");
+    const gewaehlt = sel.value && jahre.includes(sel.value) ? sel.value : (zustand.monat || jahre[0]).slice(0, 4);
+    sel.innerHTML = jahre.map(j => `<option${j === gewaehlt ? " selected" : ""}>${j}</option>`).join("");
+    const v = window.Analyse.jahresVergleich(d, gewaehlt, $("jv-art").value);
+    const kurz = m => Format.monatKurz(m).split(" ")[0];
+    const zelle = (w, schnitt) => w == null ? '<td class="jv-leer">–</td>'
+      : `<td class="${schnitt > 0 && w > schnitt * 1.2 && w - schnitt >= 30 ? "jv-hoch" : ""}">${w ? Format.zahl(Math.round(w)) : "0"}</td>`;
+    $("jv-tabelle").innerHTML = v.zeilen.length ? `
+      <thead><tr><th>Kategorie</th>${v.monate.map(m => `<th>${esc(kurz(m))}</th>`).join("")}<th>Total</th><th>Ø Monat</th></tr></thead>
+      <tbody>${v.zeilen.map(z => `<tr><td title="${esc(z.kategorie)}">${esc(z.kategorie)}</td>${z.werte.map(w => zelle(w, z.schnitt)).join("")}
+        <td class="jv-sum">${Format.zahl(Math.round(z.total))}</td><td>${Format.zahl(Math.round(z.schnitt))}</td></tr>`).join("")}</tbody>
+      <tfoot><tr><td>Total</td>${v.totalProMonat.map(w => w == null ? '<td class="jv-leer">–</td>' : `<td>${Format.zahl(Math.round(w))}</td>`).join("")}
+        <td>${Format.zahl(Math.round(v.total))}</td><td>${Format.zahl(Math.round(v.schnitt))}</td></tr></tfoot>`
+      : "<tbody><tr><td>Für dieses Jahr gibt es noch keine Ausgaben.</td></tr></tbody>";
+    $("jv-info").textContent = v.zeilen.length
+      ? `Beträge in CHF, gerundet. ${v.monateMitDaten} ${v.monateMitDaten === 1 ? "Monat" : "Monate"} mit Daten. Rot = mehr als 20 % über dem eigenen Monatsschnitt. Seitlich wischen für alle Monate.`
+      : "";
+  }
+  $("jv-jahr").addEventListener("change", jahresvergleich);
+  $("jv-art").addEventListener("change", jahresvergleich);
+
   // ---------- Monatssumme für Claude ----------
   function zeigeMonatssumme() {
     const m = zustand.monat;
@@ -2292,6 +2436,7 @@ ${artWahl(k)}</td>
       if (x.pikett) t.push(anz(x.pikett, "Pikett-Eintrag", "Pikett-Einträge"));
       if (x.bankKonten) t.push(`Kontowahl bei ${anz(x.bankKonten, "Bank-Konto", "Bank-Konten")}`);
       if (x.haendlerRegeln) t.push(anz(x.haendlerRegeln, "Händler-Regel", "Händler-Regeln"));
+      if (x.ausgaben) t.push(anz(x.ausgaben, "von Hand erfasste Ausgabe", "von Hand erfasste Ausgaben"));
       return t;
     };
     const total = S.inhaltZaehlen(sicherung.inhalt);

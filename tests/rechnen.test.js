@@ -33,6 +33,8 @@ const A = ladeAnalyse();
 const gleich = (ist, soll, text) => assert.deepEqual(JSON.parse(JSON.stringify(ist)), soll, text);
 // Werte auf Rappen genau vergleichen
 const rappen = (ist, soll, text) => assert.equal(Math.round(ist * 100), Math.round(soll * 100), text);
+const gleichListe = (ist, soll) => assert.deepEqual(JSON.parse(JSON.stringify(ist)), soll);
+const gleichMenge = (ist, soll) => gleichListe([...ist].sort(), [...soll].sort());
 
 // ---------- Erfundene Arbeitsmappe im Format des Finanz-Sheets ----------
 // (So, wie der Excel-Leser sie liefert: [{ name, zeilen: [[...], ...] }])
@@ -919,5 +921,99 @@ describe("Schritt 5: Monatssumme für Claude (Buchungen erfunden)", () => {
     assert.match(md, /\| Ausgaben total \| 1'970\.40 \|/);
     assert.doesNotMatch(md, /999/);
     assert.equal(A.monatssumme(d, "2030-01"), "");
+  });
+});
+
+describe("Schritt 10a: tägliche Ausgaben von Hand (alles erfunden)", () => {
+  const e = (id, datum, betrag, zahlungsmittel = "Karte", kategorie = "Lebensmittel") =>
+    ({ id, datum, betrag, kategorie, zahlungsmittel, konto: "Privat", notiz: "" });
+  const bank = (datum, ausgabe, text = "Kartenzahlung Mustermarkt") =>
+    ({ datum, beschreibung: text, einnahme: 0, ausgabe, konto: "Privat", kategorieDatei: "", saldo: null });
+
+  test("Einträge werden zu Buchungen (Quelle «hand»)", () => {
+    const b = A.handBuchungen([e("a", "2026-12-03", 12.5), { id: "x", datum: "kaputt", betrag: 3 }, e("n", "2026-12-04", 0)]);
+    assert.equal(b.length, 1);
+    assert.equal(b[0].quelle, "hand");
+    assert.equal(b[0].ausgabe, 12.5);
+    assert.equal(b[0].kategorieDatei, "Lebensmittel");
+    assert.equal(b[0].zahlungsmittelDatei, "Karte");
+  });
+
+  test("Kartenzahlung im Auszug (±3 Tage, gleicher Betrag) zählt nur einmal", () => {
+    const hand = [e("a", "2026-12-03", 12.5), e("b", "2026-12-03", 40), e("c", "2026-12-10", 12.5)];
+    const auszug = [bank("2026-12-05", 12.5), bank("2026-12-20", 40)];
+    const d = A.handDoppelt(hand, auszug);
+    gleichMenge([...d.keys()], ["a"]);          // b: Datum zu weit weg, c: Buchung schon benutzt
+    assert.equal(d.get("a").datum, "2026-12-05");
+  });
+
+  test("Barzahlung: nur mit Sheet/Haushaltsbuch vergleichen, nie mit Bank", () => {
+    const hand = [e("a", "2026-12-03", 20, "Bar")];
+    assert.equal(A.handDoppelt(hand, [bank("2026-12-03", 20)]).size, 0);
+    const sheet = { ...bank("2026-12-04", 20), quelle: "sheet" };
+    assert.equal(A.handDoppelt(hand, [sheet]).size, 1);
+  });
+
+  test("ganzer Ablauf: Doppelte fallen weg, der Rest zählt als variable Ausgabe", () => {
+    const hand = [e("a", "2026-12-03", 12.5), e("b", "2026-12-04", 8, "Bar", "Auswärts & Kaffee")];
+    const auszug = [bank("2026-12-05", 12.5)];
+    const d = A.handDoppelt(hand, auszug);
+    const alle = auszug.concat(A.handBuchungen(hand, new Set(d.keys()))).map((x, i) => ({ nr: i, ...x }));
+    A.zuordnen(alle, A.STANDARD_REGELN, {});
+    const pm = A.berechne(alle, ["Umbuchung"]).proMonat["2026-12"];
+    rappen(pm.ausgaben, 20.5);
+    rappen(pm.variabelNachKategorie["Auswärts & Kaffee"], 8);
+  });
+
+  test("Leere Kategorie: Regeln ordnen anhand der Notiz zu", () => {
+    const b = A.handBuchungen([{ ...e("a", "2026-12-03", 30, "Karte", ""), notiz: "Apotheke" }]);
+    A.zuordnen(b, A.STANDARD_REGELN, {});
+    assert.equal(b[0].kategorie, "Gesundheit");
+  });
+});
+
+describe("Schritt 10a: Rangliste und Jahresvergleich (erfunden)", () => {
+  // Jan–Apr: Lebensmittel 400 pro Monat, Freizeit 100; im April Freizeit 300
+  function daten() {
+    const liste = [];
+    let nr = 0;
+    for (const [m, freizeit] of [["01", 100], ["02", 100], ["03", 100], ["04", 300]]) {
+      liste.push({ nr: nr++, datum: `2026-${m}-05`, beschreibung: "x", einnahme: 0, ausgabe: 400, konto: "Privat", kategorieDatei: "Lebensmittel", quelle: "hand" });
+      liste.push({ nr: nr++, datum: `2026-${m}-06`, beschreibung: "x", einnahme: 0, ausgabe: freizeit, konto: "Privat", kategorieDatei: "Freizeit", quelle: "hand" });
+      liste.push({ nr: nr++, datum: `2026-${m}-01`, beschreibung: "Miete", einnahme: 0, ausgabe: 1500, konto: "Privat", kategorieDatei: "Wohnen", fix: true });
+    }
+    A.zuordnen(liste, "", {});
+    return A.berechne(liste, ["Umbuchung"]);
+  }
+
+  test("Rangliste: grösste Kategorie zuerst, Vergleich mit Vormonat und Schnitt", () => {
+    const r = A.kategorieRangliste(daten(), "2026-04");
+    assert.equal(r[0].kategorie, "Lebensmittel");
+    assert.equal(r.length, 2, "Fixkosten (Miete) gehören nicht in die Rangliste");
+    const f = r.find(x => x.kategorie === "Freizeit");
+    rappen(f.schnitt, 100);
+    rappen(f.vormonat, 100);
+    rappen(f.ueber, 200);
+    assert.equal(f.auffaellig, true);
+    assert.equal(r[0].auffaellig, false);
+  });
+
+  test("Rangliste: ohne Vergleichsmonate kein Sparpotenzial", () => {
+    const r = A.kategorieRangliste(daten(), "2026-01");
+    assert.ok(r.every(x => x.schnitt === null && !x.auffaellig));
+  });
+
+  test("Jahresvergleich: Kategorie × Monat, leere Monate sind null", () => {
+    const v = A.jahresVergleich(daten(), 2026);
+    assert.equal(v.monate.length, 12);
+    assert.equal(v.monateMitDaten, 4);
+    const lm = v.zeilen.find(z => z.kategorie === "Lebensmittel");
+    gleichListe(lm.werte.slice(0, 5), [400, 400, 400, 400, null]);
+    rappen(lm.total, 1600);
+    rappen(lm.schnitt, 400);
+    rappen(v.total, 2200);
+    assert.ok(!v.zeilen.some(z => z.kategorie === "Wohnen"));
+    const alle = A.jahresVergleich(daten(), 2026, "alle");
+    rappen(alle.zeilen.find(z => z.kategorie === "Wohnen").total, 6000);
   });
 });

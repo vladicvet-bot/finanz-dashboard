@@ -29,6 +29,7 @@ function speicher() {
     },
     "finanzDashboard.kontoWahl.v1": { "Bank ···1111": "Privat" },
     "finanzDashboard.haendlerRegeln.v1": [{ stichwort: "Mustermarkt", art: "Ausgabe", kategorie: "Lebensmittel", ausser: "", betragBis: null, notiz: "" }],
+    "finanzDashboard.ausgabenLokal.v1": [{ id: "h1", datum: "2026-12-03", betrag: 12.5, kategorie: "Lebensmittel", zahlungsmittel: "Bar", konto: "Privat", notiz: "erfunden" }],
     "finanzDashboard.daten.v1": { buchungen: [{ betrag: 1 }] },   // Excel-Daten: gehören NICHT in die Sicherung
   };
 }
@@ -42,7 +43,7 @@ describe("Sicherung erstellen", () => {
     assert.equal(s.typ, "sicherung");
     assert.equal(s.version, 1);
     assert.equal(s.erstellt, "2026-12-07T10:00:00.000Z");
-    gleich(Object.keys(s.inhalt).sort(), ["einstellungen", "fixMarken", "fixZuordnung", "haendlerRegeln", "kontoWahl", "vermoegenLokal", "vmArt", "vmVerlauf"]);
+    gleich(Object.keys(s.inhalt).sort(), ["ausgabenLokal", "einstellungen", "fixMarken", "fixZuordnung", "haendlerRegeln", "kontoWahl", "vermoegenLokal", "vmArt", "vmVerlauf"]);
     assert.ok(!JSON.stringify(s).includes("\"buchungen\":"), "keine Buchungen aus dem Excel");
   });
 
@@ -156,7 +157,7 @@ describe("Inhalt der Sicherung zählen", () => {
   test("zählt alle Anpassungen", () => {
     const s = S.pruefen(S.erstellen(lies(speicher())));
     const z = S.inhaltZaehlen(s.inhalt);
-    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, bankKonten: 1, haendlerRegeln: 1, leer: false });
+    gleich(z, { einstellungen: 3, fixkosten: 1, markierungen: 1, artKonten: 1, vermoegen: 1, pikett: 1, bankKonten: 1, haendlerRegeln: 1, ausgaben: 1, leer: false });
   });
   test("Sicherung nur mit Verlauf-Filter gilt als leer", () => {
     const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { vmVerlauf: { zr: "alle", ab: "auto" }, vermoegenLokal: { eintraege: [], pikett: [] } } }));
@@ -178,5 +179,31 @@ describe("Händler-Regeln in der Sicherung", () => {
       { stichwort: "laden a", art: "Ausgabe", kategorie: "Lebensmittel", ausser: "", betragBis: null }] } });
     const { werte } = S.zusammenfuehren(alt, neu);
     gleich(werte.haendlerRegeln.map(r => r.kategorie), ["Lebensmittel", ""]);
+  });
+});
+
+describe("Von Hand erfasste Ausgaben in der Sicherung (Schritt 10a, erfunden)", () => {
+  test("ungültige Einträge werden aussortiert, Felder bereinigt", () => {
+    const s = S.lesen(JSON.stringify({ app: "finanz-dashboard", typ: "sicherung", version: 1, inhalt: { ausgabenLokal: [
+      { id: "a", datum: "2026-12-01", betrag: 9.999, kategorie: "Freizeit", zahlungsmittel: "Twint", konto: "Gem. Konto", notiz: "Kino" },
+      { id: "b", datum: "01.12.2026", betrag: 5 },                       // Datum falsch
+      { id: "c", datum: "2026-12-02", betrag: -3 },                      // Betrag negativ
+      { id: "a", datum: "2026-12-02", betrag: 4 },                       // doppelte ID
+      { id: "d", datum: "2026-12-02", betrag: 4, zahlungsmittel: "Krypto", konto: "Irgendwo" },
+    ] } }));
+    const l = s.inhalt.ausgabenLokal;
+    gleich(l.map(e => e.id), ["a", "d"]);
+    assert.equal(l[0].betrag, 10);
+    assert.equal(l[1].zahlungsmittel, "Andere");
+    assert.equal(l[1].konto, "Privat");
+  });
+  test("zusammenführen: neue kommen dazu, vorhandene bleiben", () => {
+    const sich = S.lesen(JSON.stringify(S.erstellen(lies(speicher()))));
+    const alt = { ausgabenLokal: [{ id: "h1", datum: "2026-12-03", betrag: 99 }, { id: "x", datum: "2026-12-04", betrag: 7 }] };
+    const { werte, zusammenfassung } = S.zusammenfuehren(alt, sich);
+    gleich(werte.ausgabenLokal.map(e => e.betrag), [99, 7]);
+    assert.equal(zusammenfassung.uebersprungen, 1);
+    const leer = S.zusammenfuehren({}, sich);
+    assert.equal(leer.zusammenfassung.ausgaben, 1);
   });
 });

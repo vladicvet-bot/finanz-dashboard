@@ -338,7 +338,8 @@ textarea {
 
 @media (max-width: 480px) {
   .kopf { padding: 10px 16px; }
-  #datei-text { display: none; }
+  #datei-text, #ausgabe-neu-text { display: none; }
+  #ausgabe-neu { width: 44px; padding: 0; }
   .kopf .knopf-primaer { width: 44px; padding: 0; }
   .monatswahl { flex: 1; }
   .monatswahl select { flex: 1; min-width: 0; }
@@ -785,3 +786,35 @@ input[type="date"] { font: inherit; font-size: 16px; color: var(--text); backgro
 .hr-vorschau .hr-ungueltig { color: var(--kritisch); }
 .hr-vorschau .kurzliste li span { white-space: normal; }
 .hr-vorschau .knopf { margin-top: 10px; }
+
+/* ---------- Schritt 10a: Ausgaben erfassen, Rangliste, Jahresvergleich ---------- */
+.kopf-aktionen { display: flex; gap: 8px; align-items: center; }
+.feld { display: grid; gap: 4px; font-size: 0.875rem; font-weight: 600; color: var(--text-2); }
+.feld input, .feld select { width: 100%; min-width: 0; font-weight: 400; color: var(--text); }
+.fehler-text { color: var(--kritisch); font-size: 0.875rem; margin: 0; }
+#form-ausgabe { overflow-y: auto; }
+#dlg-ausgabe .dialog-fuss { flex-wrap: wrap; }
+#ag-loeschen { margin-right: auto; }
+#rl-spar { margin-bottom: 12px; }
+#karte-rangliste .knopf-reihe { margin-top: 14px; }
+.hand-details { margin-top: 12px; border-top: 1px solid var(--linie); padding-top: 10px; }
+.hand-details summary { cursor: pointer; font-weight: 600; font-size: 0.9375rem; }
+.hand-liste { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; }
+.hand-liste li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--linie); }
+.hand-liste button { all: unset; cursor: pointer; display: contents; }
+.hand-liste .h-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hand-liste .h-unter { grid-column: 1 / -1; font-size: 0.8125rem; color: var(--text-leise); }
+.hand-liste .betrag { font-weight: 600; font-variant-numeric: tabular-nums; }
+.hand-liste .doppelt .betrag { text-decoration: line-through; color: var(--text-leise); }
+.jahr-wahl { display: flex; gap: 8px; flex-wrap: wrap; }
+.jahr-wahl select { min-width: 0; }
+.tabelle-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 8px; }
+.jv-tabelle { border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; min-width: 100%; }
+.jv-tabelle th, .jv-tabelle td { padding: 6px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--linie); }
+.jv-tabelle th:first-child, .jv-tabelle td:first-child { text-align: left; position: sticky; left: 0; background: var(--flaeche); max-width: 9.5em; overflow: hidden; text-overflow: ellipsis; }
+.jv-tabelle thead th { color: var(--text-2); font-weight: 600; }
+.jv-tabelle tfoot td { font-weight: 700; border-top: 2px solid var(--rand); }
+.jv-tabelle .jv-sum { font-weight: 600; }
+.jv-tabelle .jv-hoch { color: var(--kritisch); font-weight: 600; }
+.jv-tabelle .jv-leer { color: var(--text-leise); }
+#rl-liste .spur, #rl-liste .fuellung { display: block; }

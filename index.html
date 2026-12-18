@@ -33,6 +33,10 @@
       <p class="kopf-status" id="status">Keine Datei geladen</p>
     </div>
     <div class="kopf-aktionen">
+      <button class="knopf" type="button" id="ausgabe-neu" aria-label="Ausgabe erfassen">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        <span id="ausgabe-neu-text">Ausgabe</span>
+      </button>
       <label class="knopf knopf-primaer" for="datei">
         <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 4v11m0-11-4 4m4-4 4 4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
         <span id="datei-text">Datei öffnen</span>
@@ -146,6 +150,40 @@
           </div>
           <ul class="gruppen" id="gruppen"></ul>
           <p class="hinweis">Antippen zeigt die einzelnen Kategorien.</p>
+        </article>
+
+        <!-- Wo geht dein Geld hin? (Schritt 10a) -->
+        <article class="karte breit" id="karte-rangliste">
+          <div class="karte-kopf">
+            <h2>Wo geht dein Geld hin?</h2>
+            <span class="karte-zusatz" id="rl-total"></span>
+          </div>
+          <p class="klein-hinweis">Variable Ausgaben des Monats (ohne Fixkosten), verglichen mit deinem Schnitt der Monate davor.</p>
+          <ul class="warnungen" id="rl-spar" hidden></ul>
+          <ul class="balken" id="rl-liste"></ul>
+          <div class="knopf-reihe">
+            <button class="knopf knopf-primaer knopf-klein" type="button" data-ausgabe-neu>+ Ausgabe erfassen</button>
+          </div>
+          <details class="hand-details" id="hand-details">
+            <summary id="hand-titel">Von Hand erfasst</summary>
+            <ul class="hand-liste" id="hand-liste"></ul>
+          </details>
+        </article>
+
+        <!-- Jahresvergleich (Schritt 10a) -->
+        <article class="karte breit" id="karte-jahr">
+          <div class="karte-kopf">
+            <h2>Jahresvergleich</h2>
+            <div class="jahr-wahl">
+              <select id="jv-jahr" aria-label="Jahr wählen"></select>
+              <select id="jv-art" aria-label="Welche Ausgaben">
+                <option value="variabel">Variable Ausgaben</option>
+                <option value="alle">Alle Ausgaben</option>
+              </select>
+            </div>
+          </div>
+          <div class="tabelle-scroll"><table class="jv-tabelle" id="jv-tabelle"></table></div>
+          <p class="klein-hinweis" id="jv-info"></p>
         </article>
 
         <div class="spalte" id="spalte-budget-beachten">
@@ -341,7 +379,7 @@
             </div>
             <div class="einst-block" id="sicherung-block">
               <h3>Sichern &amp; Wiederherstellen</h3>
-              <p class="klein-hinweis">Speichert deine Anpassungen in eine kleine Datei auf diesem Gerät, ohne Upload: Einstellungen und Regeln, Konto/Bereich, Namen, Beträge, Rechnungsmonate und Kündigungen der Fixkosten, die Art pro Vermögenskonto sowie die in der App erfassten Vermögensstände und Pikett. Die Excel-Daten selbst sind nicht drin, die lädst du auf jedem Gerät neu. Mit der Datei überträgst du alles auf iPhone, iPad oder PC oder holst es nach einem Datenverlust zurück.</p>
+              <p class="klein-hinweis">Speichert deine Anpassungen in eine kleine Datei auf diesem Gerät, ohne Upload: Einstellungen und Regeln, Konto/Bereich, Namen, Beträge, Rechnungsmonate und Kündigungen der Fixkosten, die Art pro Vermögenskonto sowie die in der App erfassten Vermögensstände, Pikett und von Hand erfassten Ausgaben. Die Excel-Daten selbst sind nicht drin, die lädst du auf jedem Gerät neu. Mit der Datei überträgst du alles auf iPhone, iPad oder PC oder holst es nach einem Datenverlust zurück.</p>
               <div class="knopf-reihe">
                 <button class="knopf knopf-klein" type="button" id="sicherung-erstellen">Sicherung speichern</button>
                 <button class="knopf knopf-klein" type="button" data-sicherung-laden>Sicherung wiederherstellen</button>
@@ -584,6 +622,38 @@
         </form>
       </dialog>
     </section>
+      <!-- Ausgabe erfassen (Schritt 10a) -->
+      <dialog class="dialog" id="dlg-ausgabe" aria-labelledby="ag-titel">
+        <form method="dialog" id="form-ausgabe">
+          <div class="dialog-kopf">
+            <h2 id="ag-titel">Ausgabe erfassen</h2>
+            <button class="knopf knopf-icon" type="button" data-schliessen aria-label="Schliessen">✕</button>
+          </div>
+          <input type="hidden" id="ag-id">
+          <label class="feld">Betrag (CHF)
+            <input type="text" id="ag-betrag" inputmode="decimal" autocomplete="off" placeholder="z.B. 12.50" required></label>
+          <label class="feld">Datum
+            <input type="date" id="ag-datum" required></label>
+          <label class="feld">Kategorie
+            <input type="text" id="ag-kategorie" list="ag-kategorien" autocomplete="off" maxlength="60" placeholder="leer = automatisch (Regeln)"></label>
+          <datalist id="ag-kategorien"></datalist>
+          <label class="feld">Bezahlt mit
+            <select id="ag-zahlungsmittel">
+              <option>Bar</option><option>Karte</option><option>Twint</option><option>Andere</option>
+            </select></label>
+          <label class="feld">Topf
+            <select id="ag-konto"><option>Privat</option><option>Gem. Konto</option></select></label>
+          <label class="feld">Notiz (freiwillig)
+            <input type="text" id="ag-notiz" maxlength="80" autocomplete="off" placeholder="z.B. Wocheneinkauf"></label>
+          <p class="klein-hinweis">Wird nur auf diesem Gerät gespeichert. Taucht dieselbe Karten- oder Twint-Zahlung später in einem Auszug auf (gleicher Betrag, ±3 Tage), zählt sie nur einmal.</p>
+          <p class="fehler-text" id="ag-fehler" hidden></p>
+          <div class="dialog-fuss">
+            <button class="knopf knopf-gefahr" type="button" id="ag-loeschen" hidden>Löschen</button>
+            <button class="knopf" type="button" data-schliessen>Abbrechen</button>
+            <button class="knopf knopf-primaer" type="submit" id="ag-speichern">Speichern</button>
+          </div>
+        </form>
+      </dialog>
   </main>
 
   <footer class="fuss">
