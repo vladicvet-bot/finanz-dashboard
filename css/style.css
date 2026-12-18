@@ -818,3 +818,12 @@ input[type="date"] { font: inherit; font-size: 16px; color: var(--text); backgro
 .jv-tabelle .jv-hoch { color: var(--kritisch); font-weight: 600; }
 .jv-tabelle .jv-leer { color: var(--text-leise); }
 #rl-liste .spur, #rl-liste .fuellung { display: block; }
+
+/* ---------- Schritt 10b: Quittung / Screenshot ---------- */
+.ag-scan { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.ag-scan .knopf svg { width: 18px; height: 18px; }
+.ag-scan-info { margin: 0; }
+.ag-scan-info.ok { color: var(--gut-text); }
+.ag-scan-info.fehler { color: var(--kritisch); }
+.ag-text-block { display: grid; gap: 8px; }
+.ag-text-block .knopf { justify-self: start; }

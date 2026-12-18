@@ -24,6 +24,15 @@
 *.[jJ][sS][oO][nN]
 finanz-sicherung*
 
+# Fotos/Screenshots von Quittungen und Zahlungen sowie Exporte aus der App
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[hH][eE][iI][cC]
+IMG_*
+Screenshot*
+monatssumme-*.md
+haendler-regeln*
+
 # Systemdateien
 .DS_Store
 Thumbs.db

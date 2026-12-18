@@ -2209,6 +2209,7 @@ ${artWahl(k)}</td>
     $("ag-notiz").value = e ? e.notiz || "" : "";
     $("ag-loeschen").hidden = !e;
     $("ag-fehler").hidden = true;
+    scanInfo(""); $("ag-text-block").hidden = true; $("ag-text").value = "";
     $("ag-kategorien").innerHTML = bekannteKategorien().map(k => `<option value="${esc(k)}"></option>`).join("");
     $("dlg-ausgabe").showModal();
     if (!e) $("ag-betrag").focus();
@@ -2248,6 +2249,125 @@ ${artWahl(k)}</td>
   $("hand-liste").addEventListener("click", e => {
     const b = e.target.closest("[data-hand]");
     if (b) zeigeAusgabeDialog(b.dataset.hand);
+  });
+
+  // ---------- Quittung / Screenshot lesen (Schritt 10b) ----------
+  // Tesseract.js liegt in vendor/tesseract/ und wird erst beim ersten Scan geladen. Alles bleibt auf dem Gerät.
+  let ocrWorker = null;
+  function scanInfo(text, art = "") {
+    const el = $("ag-scan-info");
+    el.textContent = text; el.hidden = !text;
+    el.className = `klein-hinweis ag-scan-info ${art}`;
+  }
+  function ladeSkript(src) {
+    return new Promise((ok, nok) => {
+      if (window.Tesseract) { ok(); return; }
+      const s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = () => nok(new Error("Skript nicht geladen"));
+      document.head.appendChild(s);
+    });
+  }
+  // WebAssembly-SIMD vorhanden? (gleiche Prüfung wie in der Bibliothek «wasm-feature-detect»)
+  function hatSimd() {
+    try {
+      return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11]));
+    } catch { return false; }
+  }
+  async function ocrBereit() {
+    if (ocrWorker) return ocrWorker;
+    scanInfo("Texterkennung wird geladen … Beim ersten Mal sind das ca. 4.5 MB, danach geht es auch offline.");
+    await ladeSkript("vendor/tesseract/tesseract.min.js");
+    const abs = pfad => new URL(pfad, location.href).href;
+    ocrWorker = await window.Tesseract.createWorker("deu", 1, {
+      workerPath: abs("vendor/tesseract/worker.min.js"),
+      corePath: abs(`vendor/tesseract/tesseract-core-${hatSimd() ? "simd-" : ""}lstm.js`),
+      langPath: abs("vendor/tesseract"),
+      workerBlobURL: false, gzip: true, cacheMethod: "none",
+    });
+    return ocrWorker;
+  }
+  // Bild verkleinern, in Graustufen umwandeln und hellgraue Schrift abdunkeln (Hintergrund wird weiss)
+  async function bildVorbereiten(datei, kontrast) {
+    const url = URL.createObjectURL(datei);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      const f = Math.min(1, 2400 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * f); c.height = Math.round(img.naturalHeight * f);
+      const ctx = c.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(img, 0, 0, c.width, c.height);
+      if (!kontrast) return c;
+      const d = ctx.getImageData(0, 0, c.width, c.height);
+      const p = d.data;
+      const hist = new Uint32Array(256);
+      for (let i = 0; i < p.length; i += 4) {
+        const v = Math.round(0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]);
+        p[i] = v; hist[v]++;
+      }
+      // Hintergrund = Helligkeit, die 85 % der Pixel nicht übersteigen
+      let summe = 0, hg = 255;
+      for (let v = 0; v < 256; v++) { summe += hist[v]; if (summe >= 0.85 * (p.length / 4)) { hg = v; break; } }
+      const grenze = Math.max(120, Math.min(235, hg - 12));
+      for (let i = 0; i < p.length; i += 4) {
+        const v = p[i];
+        const n = v >= grenze ? 255 : Math.round((v * v) / (grenze * grenze) * 153);
+        p[i] = p[i + 1] = p[i + 2] = n;
+      }
+      ctx.putImageData(d, 0, 0);
+      return c;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  function belegUebernehmen(r, quelle) {
+    if (!r.gefunden.betrag && !r.gefunden.datum) {
+      scanInfo(`In ${quelle} wurde kein Betrag gefunden. Bitte von Hand eintragen.`, "fehler");
+      return;
+    }
+    if (r.betrag != null) $("ag-betrag").value = r.betrag.toFixed(2);
+    if (r.datum) $("ag-datum").value = r.datum;
+    if (r.geschaeft && !$("ag-notiz").value.trim()) $("ag-notiz").value = r.geschaeft;
+    if (r.zahlungsmittel) $("ag-zahlungsmittel").value = r.zahlungsmittel;
+    const teile = [r.betrag != null ? Format.chf(r.betrag) : "kein Betrag", r.datum ? Format.datum(r.datum) : "kein Datum"];
+    if (r.geschaeft) teile.push(`«${r.geschaeft}»`);
+    scanInfo(r.einnahme
+      ? `Erkannt: ${teile.join(" · ")}. Achtung: Das sieht nach einem Geldeingang («erhalten») aus – hier werden nur Ausgaben erfasst.`
+      : `Erkannt: ${teile.join(" · ")}. Bitte prüfen und speichern.`, r.einnahme ? "fehler" : "ok");
+  }
+  $("ag-bild").addEventListener("change", async ev => {
+    const datei = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!datei) return;
+    const knopf = $("ag-speichern");
+    knopf.disabled = true;
+    try {
+      const w = await ocrBereit();
+      scanInfo("Text wird gelesen … (nur auf diesem Gerät)");
+      let r = window.Analyse.belegLesen((await w.recognize(await bildVorbereiten(datei, true))).data.text);
+      if (!r.gefunden.betrag) {   // zweiter Versuch mit dem Originalbild
+        const r2 = window.Analyse.belegLesen((await w.recognize(await bildVorbereiten(datei, false))).data.text);
+        if (r2.gefunden.betrag) r = r2;
+      }
+      belegUebernehmen(r, "diesem Bild");
+    } catch (err) {
+      scanInfo("Das Bild konnte nicht gelesen werden. Versuch es mit «Text einfügen» oder trag die Ausgabe von Hand ein.", "fehler");
+      try { if (ocrWorker) await ocrWorker.terminate(); } catch { /* egal */ }
+      ocrWorker = null;
+    } finally {
+      knopf.disabled = false;
+    }
+  });
+  $("ag-text-zeigen").addEventListener("click", () => {
+    $("ag-text-block").hidden = !$("ag-text-block").hidden;
+    if (!$("ag-text-block").hidden) $("ag-text").focus();
+  });
+  $("ag-text-lesen").addEventListener("click", () => {
+    const t = $("ag-text").value;
+    if (!t.trim()) { scanInfo("Bitte zuerst den kopierten Text einfügen.", "fehler"); return; }
+    belegUebernehmen(window.Analyse.belegLesen(t), "diesem Text");
+    $("ag-text").value = "";   // Text nicht aufbewahren
   });
 
   function handListe() {

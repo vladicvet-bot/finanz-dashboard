@@ -66,7 +66,7 @@ Oben schaltest du zwischen **«Übersicht»** und **«Vermögen»** um.
 
 ## Version und «Was ist neu?»
 
-Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 36 vom 18.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
+Ganz unten auf der Seite steht die **Versionsnummer** (z.B. «Version 37 vom 18.12.2026») und daneben **«Was ist neu?»**. Dort sind alle Änderungen aufgelistet, die neueste zuerst. Nach einem Update zeigt die App beim nächsten Öffnen einmal oben den Hinweis **«Neu in Version …»**. Mit «OK, verstanden» verschwindet er. Hast du mehrere Updates verpasst, siehst du alle Neuerungen seit deiner letzten Version.
 
 **Für jede neue Version:**
 1. In `js/version.js` einen Eintrag mit der neuen Nummer, dem Datum und kurzen Punkten in einfachen Worten ergänzen.
@@ -152,6 +152,17 @@ Mit **«+ Ausgabe»** oben rechts (auf dem iPhone das **+**) hältst du eine Aus
 - Gespeichert wird **nur auf diesem Gerät**. Die Einträge sind in «Sichern & Wiederherstellen» enthalten.
 - **Keine Doppelzählung:** Steht dieselbe Karten- oder Twint-Zahlung später in einem Bank- oder Kreditkarten-Auszug oder im Sheet (gleicher Betrag, Datum ±3 Tage), zählt sie nur einmal. In der Liste ist sie dann durchgestrichen. Bar-Einträge werden nur mit dem Sheet/Haushaltsbuch verglichen – die Bank sieht ja nur den Bancomat-Bezug, und der ist eine Umbuchung «Bargeldreserve».
 - Antippen eines Eintrags unter «Von Hand erfasst» öffnet ihn zum Ändern oder Löschen.
+
+### Quittung oder Screenshot lesen
+
+Im Formular «Ausgabe erfassen» gibt es oben **«Quittung / Screenshot»**. Du fotografierst eine Quittung oder wählst einen Screenshot einer Zahlung (z.B. Twint) aus deinen Fotos. Die App liest den Text **auf dem Gerät** und schlägt vor:
+
+- **Betrag:** bei Twint «CHF … gesendet/bezahlt» oder «Total: –…», bei Quittungen die Zeile «Total», «Summe» oder «zu bezahlen» (nicht Zwischensumme, Rückgeld oder MWST), sonst der grösste CHF-Betrag
+- **Datum** (auch mit 2-stelligem Jahr), **Geschäft** als Notiz und **bezahlt mit** (Twint, Bar, Karte)
+
+Du prüfst und tippst auf «Speichern». **Das Bild wird weder hochgeladen noch gespeichert**, ebenso wenig IBAN-Reste, Kartennummern, Transaktionsnummern oder der Name einer Person bei einer Geldsendung. Steht «erhalten», weist die App darauf hin, dass das eine Einnahme ist.
+
+Beim ersten Scan lädt die App die Texterkennung (ca. 4.5 MB, von dieser Webseite, nicht von einem fremden Server). Danach bleibt sie auf dem Gerät gespeichert und funktioniert auch offline. Alternative ohne Texterkennung: **«Text einfügen»** – auf dem iPhone im Foto lange auf den Text drücken, «Kopieren», einfügen, «Auslesen».
 
 **Wo geht dein Geld hin?** zeigt die variablen Ausgaben des gewählten Monats (ohne Fixkosten), grösste zuerst, mit Anteil, Vormonat und deinem Schnitt der bis zu 12 Monate davor. Liegt eine Kategorie deutlich über deinem Schnitt (mindestens 20 % und CHF 30), erscheint ein Hinweis **«Sparpotenzial»**.
 
@@ -245,8 +256,8 @@ Zum Ausprobieren gibt es **erfundene Beispieldaten** im Sheet-Format unter [`bei
 
 1. **Kein Upload.** Die Excel-Datei wird nur im Browser gelesen. Den Code dafür findest du in `js/xlsx-reader.js`. Es wird keine fremde Excel-Bibliothek verwendet.
 2. **Netzwerk-Sperre.** Eine Sicherheitsregel in `index.html` (die «Content-Security-Policy») verbietet dem Browser, Verbindungen zu anderen Servern aufzubauen. Selbst ein Fehler im Code könnte so keine Daten verschicken.
-3. **Keine fremden Server.** Auch die Diagramm-Bibliothek (Chart.js) liegt im Repository unter `vendor/`. Es gibt keine Schriften, kein Tracking und keine Statistik von anderen Anbietern.
-4. **Keine echten Daten im Repository.** Die Datei `.gitignore` sorgt dafür, dass Git **alle** Excel-, CSV- und Numbers-Dateien ignoriert. Die einzige Ausnahme sind die Beispieldaten.
+3. **Keine fremden Server.** Auch die Diagramm-Bibliothek (Chart.js) und die Texterkennung (Tesseract.js) liegen im Repository unter `vendor/`. Für die Texterkennung erlaubt die Sicherheitsregel zusätzlich `'wasm-unsafe-eval'`: Damit darf der Browser deren WebAssembly-Programm aus `vendor/tesseract/` ausführen – fremde Server bleiben gesperrt. Es gibt keine Schriften, kein Tracking und keine Statistik von anderen Anbietern.
+4. **Keine echten Daten im Repository.** Die Datei `.gitignore` sorgt dafür, dass Git **alle** Excel-, CSV- und Numbers-Dateien, Fotos (JPG, HEIC, «IMG_…», «Screenshot…») und Exporte aus der App ignoriert. Die einzige Ausnahme sind die Beispieldaten.
 5. **Speichern nur auf deinem Gerät.** Damit du die Datei nicht jedes Mal neu wählen musst, merkt sich der Browser die Buchungen. Sie liegen nur in diesem Browser auf diesem Gerät. Auf anderen Geräten musst du die Datei einmal separat öffnen. Löschen kannst du sie jederzeit unter «Einstellungen und Daten → Daten von diesem Gerät löschen».
 
 > **Gut zu wissen (iPhone/iPad):** Safari löscht gespeicherte Webseiten-Daten, wenn du eine Seite 7 Tage lang nicht benutzt. Fügst du die Seite zum Home-Bildschirm hinzu (siehe unten), passiert das nicht. Deine Excel-Datei selbst ist davon nie betroffen.
@@ -307,6 +318,7 @@ js/rechnen.js               Erkennt Spalten/Bank-Formate, Kategorie-Regeln, rech
                             Sparquote, Kontostand und Warnungen aus
 js/app.js                   Bedienung, Diagramme und Speichern auf dem Gerät
 vendor/chart.umd.min.js     Diagramm-Bibliothek Chart.js 4.5.1 (MIT-Lizenz)
+vendor/tesseract/           Texterkennung Tesseract.js 7.0.0 + deutsche Sprachdaten (Apache-2.0), siehe README dort
 sw.js, manifest.webmanifest Offline-Funktion und «App» auf dem Home-Bildschirm
 beispieldaten/              Erfundene Beispieldaten (einzige erlaubte Excel-Datei)
 tools/erzeuge_beispieldaten.py  Erzeugt die Beispieldaten neu
@@ -327,7 +339,7 @@ Die Rechenlogik in `js/rechnen.js` wird mit automatischen Tests geprüft. Dazu b
 node --test
 ```
 
-Im Projektordner ausführen. Am Schluss steht z.B. `# pass 100` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
+Im Projektordner ausführen. Am Schluss steht z.B. `# pass 111` und `# fail 0`. Alle Tests müssen grün sein, bevor eine Änderung online geht.
 
 Die Tests prüfen:
 - die Erkennung der Blätter und Spalten des Finanz-Sheets und des Bank-Exports (IBAN nur gekürzt),

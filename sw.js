@@ -7,7 +7,7 @@
  * Nach Änderungen am Code: VERSION erhöhen, damit Geräte die neue
  * Version laden – gleiche Nummer wie in js/version.js (ein Test prüft das).
  */
-const VERSION = "finanz-dashboard-v36";
+const VERSION = "finanz-dashboard-v37";
 const DATEIEN = [
   "./",
   "index.html",
@@ -30,10 +30,15 @@ self.addEventListener("install", event => {
   event.waitUntil(caches.open(VERSION).then(c => c.addAll(DATEIEN.map(d => new Request(d, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
+// Texterkennung (vendor/tesseract/, ca. 4.5 MB): erst beim ersten Scan geladen und in einem
+// eigenen Speicher behalten, damit sie nicht nach jedem Update neu geladen werden muss.
+// Bei einer neuen Tesseract-Version hier den Namen ändern.
+const OCR_SPEICHER = "tesseract-7.0.0";
+
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(namen => Promise.all(namen.filter(n => n !== VERSION).map(n => caches.delete(n))))
+      .then(namen => Promise.all(namen.filter(n => n !== VERSION && n !== OCR_SPEICHER).map(n => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
@@ -43,6 +48,15 @@ self.addEventListener("activate", event => {
 // aus dem Browser-Zwischenspeicher zu nehmen – so kommen Updates sofort an.
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET" || new URL(event.request.url).origin !== location.origin) return;
+  if (new URL(event.request.url).pathname.includes("/vendor/tesseract/")) {
+    // Zuerst aus dem Speicher (die Dateien ändern sich nie), sonst aus dem Netz
+    event.respondWith(caches.open(OCR_SPEICHER).then(c => c.match(event.request, { ignoreSearch: true })
+      .then(treffer => treffer || fetch(event.request).then(antwort => {
+        if (antwort.ok) c.put(event.request, antwort.clone());
+        return antwort;
+      }))));
+    return;
+  }
   event.respondWith(
     fetch(new Request(event.request.url, { cache: "no-cache", credentials: "same-origin" }))
       .then(antwort => {

@@ -11,6 +11,14 @@
   "use strict";
   const aenderungen = [
     {
+      nummer: 37, datum: "2026-12-18", neu: [
+        "Quittung oder Screenshot lesen: Im Formular «Ausgabe erfassen» ein Foto oder einen Screenshot (z.B. Twint) wählen.",
+        "Die App schlägt Betrag, Datum, Geschäft und Zahlungsmittel vor – du prüfst und speicherst.",
+        "Die Texterkennung läuft nur auf dem Gerät; das Bild wird weder hochgeladen noch gespeichert.",
+        "Beim ersten Mal werden ca. 4.5 MB geladen, danach geht es auch offline. Alternative: «Text einfügen».",
+      ],
+    },
+    {
       nummer: 36, datum: "2026-12-18", neu: [
         "Neu oben: «+ Ausgabe» – tägliche Ausgaben von Hand erfassen (Betrag, Datum, Kategorie, Bar/Karte/Twint, Topf, Notiz).",
         "Steht dieselbe Karten- oder Twint-Zahlung später im Auszug (gleicher Betrag, ±3 Tage), zählt sie nur einmal.",
